@@ -1,0 +1,17 @@
+__pycache__/
+*.pyc
+*.pyo
+
+*.bak
+
+.env
+.env.*
+
+ffmpeg.exe
+ffprobe.exe
+
+*.log
+temp/
+cache/
+output/
+runtime/
