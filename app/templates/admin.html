@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}管理后台 · MIXFLOW{% endblock %}
+{% block content %}
+<section class="page-heading"><div><p class="eyebrow">平台管理</p><h1>管理后台</h1><p>管理员工账号和主机资源上限。修改资源配置会对新任务立即生效。</p></div></section>
+<div class="admin-grid">
+  <section class="card admin-status"><div class="card-title"><div><h2>服务器状态</h2><p id="admin-running-detail" class="muted small">混剪 0 个 · 素材处理 0 个</p></div><span class="count-pill success">运行中</span></div><div class="metric-grid"><div><small>正在处理</small><strong id="admin-running">—</strong><span>个任务</span></div><div><small>混剪并发上限</small><strong id="admin-limit">—</strong><span>个任务</span></div><div><small>CPU</small><strong id="admin-cpu">—</strong><span>%</span></div><div><small>内存</small><strong id="admin-memory">—</strong><span>%</span></div></div><div id="running-jobs" class="running-jobs"></div></section>
+  <section class="card resource-settings"><div class="card-title"><h2>资源保护</h2></div><form id="resource-form" class="form-grid two"><label class="field">最大同时任务数<input name="max_concurrent_jobs" type="number" min="1" max="16" required></label><label class="field">每任务 FFmpeg 线程<input name="ffmpeg_threads_per_job" type="number" min="1" max="64" required></label><button class="button primary" type="submit">保存资源配置</button></form><p class="muted small">建议 16 核主机先使用：同时 3 个任务，每任务 4 线程。</p></section>
+  <section class="card storage-settings">
+    <div class="card-title"><div><h2>存储中心</h2><p>本机盘符自动发现；NAS 共享目录由管理员统一开放</p></div><button class="button ghost tiny" id="refresh-storage" type="button">重新检测</button></div>
+    <div class="storage-metrics"><div><small>服务器账号</small><strong id="storage-account">—</strong></div><div><small>存储位置</small><strong id="storage-total">—</strong></div><div><small>当前可用</small><strong id="storage-ready">—</strong></div></div>
+    <div id="storage-root-list" class="storage-root-list"><p class="muted small">正在检测存储连接…</p></div>
+    <form id="storage-form">
+      <label class="field">NAS / 共享目录白名单<textarea name="allowed_roots" rows="4" placeholder="每行一个，例如：\\192.168.25.250\视频剪辑\剪辑"></textarea><small>员工可访问所有服务器盘符，以及这里配置的 UNC 共享目录；修改后立即生效。</small></label>
+      <button class="button primary" type="submit">保存存储配置</button>
+    </form>
+    <div class="storage-guide"><b>NAS 无权限？</b><span>在服务器主机双击“连接NAS.cmd”，输入共享路径、账号和密码；密码由 Windows 管理，不会写入平台数据库。</span></div>
+  </section>
+  <section class="card users-card"><div class="card-title"><div><h2>员工账号</h2><p>删除账号不会删除已经生成的视频</p></div><button class="button primary" id="show-create-user">＋ 新建账号</button></div><div class="table-wrap"><table><thead><tr><th>用户名</th><th>角色</th><th>状态</th><th>创建时间</th><th>操作</th></tr></thead><tbody id="users-body"></tbody></table></div></section>
+</div>
+<dialog id="user-dialog" class="path-dialog"><form id="user-form" class="dialog-card"><div class="dialog-head"><div><p class="eyebrow">员工账号</p><h2>新建账号</h2></div><button class="icon-button" type="button" data-close>×</button></div><div class="stack-form"><label>用户名<input name="username" required minlength="2" maxlength="40"></label><label>初始密码<input name="password" type="password" required minlength="8"></label><label class="check-row inline"><input name="is_admin" type="checkbox"><span><strong>设为管理员</strong></span></label></div><div class="dialog-actions"><button class="button ghost" type="button" data-close>取消</button><button class="button primary" type="submit">创建账号</button></div></form></dialog>
+<dialog id="password-dialog" class="path-dialog"><form id="password-form" class="dialog-card"><div class="dialog-head"><h2>重置密码</h2><button class="icon-button" type="button" data-close>×</button></div><input type="hidden" name="user_id"><label class="field">新密码<input name="password" type="password" required minlength="8"></label><div class="dialog-actions"><button class="button ghost" type="button" data-close>取消</button><button class="button primary" type="submit">确认重置</button></div></form></dialog>
+{% endblock %}
+{% block scripts %}<script src="/static/js/admin.js?v=20260814-1"></script>{% endblock %}

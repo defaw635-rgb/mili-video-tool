@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}MIXFLOW · 内容智能生产平台{% endblock %}</title>
+  <link rel="icon" href="/static/img/mixflow-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/app.css?v=20260814-1">
+  {% block head %}{% endblock %}
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">
+      <img class="brand-mark" src="/static/img/mixflow-mark.svg" alt="MIXFLOW">
+      <span><strong>MIXFLOW</strong><small>内容智能生产平台</small></span>
+      <em>INTRANET</em>
+    </a>
+    <nav class="nav" aria-label="主导航">
+      <a class="{{ 'active' if page == 'mixer' else '' }}" href="/">批量混剪</a>
+      <a class="{{ 'active' if page == 'materials' else '' }}" href="/materials">素材处理工作台</a>
+      <a class="{{ 'active' if page == 'jobs' else '' }}" href="/jobs">我的任务</a>
+      <a class="{{ 'active' if page == 'account' else '' }}" href="/account">账户</a>
+      {% if user.is_admin %}<a class="{{ 'active' if page == 'admin' else '' }}" href="/admin">管理后台</a>{% endif %}
+    </nav>
+    <div class="user-chip"><span class="server-live"><span class="status-dot"></span>主机在线</span><span class="user-avatar">{{ user.username[:1] | upper }}</span>{{ user.username }}</div>
+  </header>
+  <main class="page-shell">{% block content %}{% endblock %}</main>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="/static/js/common.js?v=20260814-1"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

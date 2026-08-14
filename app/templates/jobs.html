@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block title %}我的任务 · 内容部平台{% endblock %}
+{% block content %}
+<section class="page-heading"><div><p class="eyebrow">个人任务中心</p><h1>我的任务</h1><p>只显示你提交的混剪和素材任务；页面每 2 秒更新运行进度。</p></div><div class="job-heading-actions"><a class="button secondary" href="/materials">素材处理</a><a class="button primary" href="/">＋ 新建混剪任务</a></div></section>
+<div class="summary-strip"><div><span class="summary-icon running">↻</span><p><strong id="running-count">0</strong><small>运行中</small></p></div><div><span class="summary-icon done">✓</span><p><strong id="done-count">0</strong><small>已完成</small></p></div><div><span class="summary-icon failed">!</span><p><strong id="failed-count">0</strong><small>失败 / 已取消</small></p></div></div>
+<section id="jobs-list" class="jobs-list"><div class="card large-placeholder"><h3>正在读取任务…</h3></div></section>
+<section class="jobs-subheading"><div><p class="eyebrow">素材处理</p><h2>素材任务记录</h2></div></section>
+<section id="material-jobs-list" class="jobs-list"><div class="card large-placeholder"><h3>正在读取素材任务…</h3></div></section>
+<dialog id="log-dialog" class="path-dialog log-dialog"><div class="dialog-card"><div class="dialog-head"><div><p class="eyebrow">独立任务日志</p><h2 id="log-title">任务日志</h2></div><button class="icon-button" id="close-log" aria-label="关闭">×</button></div><pre id="log-content" class="log-content"></pre></div></dialog>
+{% endblock %}
+{% block scripts %}<script src="/static/js/jobs.js?v=20260813-5"></script>{% endblock %}

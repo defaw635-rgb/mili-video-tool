@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}素材处理工作台 · 内容部平台{% endblock %}
+{% block content %}
+<section class="material-heading">
+  <div><p class="eyebrow">服务器素材处理</p><h1>素材处理工作台</h1><p id="material-stats">共 0 条 · 可用 0 条 · 失败 0 条</p></div>
+  <div class="material-heading-actions">
+    <button class="button ghost" id="clear-materials" type="button">清空列表</button>
+    <button class="button secondary" id="add-material-folder" type="button">添加文件夹</button>
+    <button class="button primary" id="add-material-files" type="button">添加视频</button>
+  </div>
+</section>
+
+<div class="material-workspace">
+  <section class="card material-list-panel">
+    <div class="material-panel-title"><div><span class="material-panel-number">1</span><h2>素材任务列表</h2></div><span id="material-count" class="count-pill">0 条</span></div>
+    <div class="material-filter-row">
+      <label class="material-search"><span class="sr-only">按文件名搜索</span><input id="material-search" type="search" placeholder="按文件名搜索"></label>
+      <label><span class="sr-only">按状态筛选</span><select id="material-filter"><option>全部</option><option>可用</option><option>失败</option><option>待处理</option><option>正在读取</option><option>正在识别文案</option><option>正在分析拆片点</option><option>拆片方案待确认</option><option>正在导出</option><option>已完成</option><option>处理失败</option></select></label>
+    </div>
+    <div class="material-list-actions">
+      <button class="button ghost tiny" id="remove-selected" type="button">删除选中</button>
+      <button class="button ghost tiny" id="retry-failed" type="button">重读失败</button>
+      <button class="button ghost tiny" id="open-material-location" type="button">复制所在路径</button>
+    </div>
+    <div id="material-list" class="material-list" aria-live="polite">
+      <div class="material-empty"><span>▶</span><strong>尚未添加素材</strong><small>点击“添加视频”或“添加文件夹”开始</small></div>
+    </div>
+  </section>
+
+  <section class="card material-preview-panel">
+    <div class="material-panel-title"><div><span class="material-panel-number">2</span><h2>视频基础预览</h2></div></div>
+    <p class="material-panel-note">预览保持原视频比例，深色留白不会写入视频。</p>
+    <div class="material-video-stage">
+      <video id="material-video" preload="metadata" playsinline controls></video>
+      <div id="video-placeholder" class="material-video-placeholder"><span>▶</span><strong>选择一条可用视频开始预览</strong></div>
+    </div>
+    <div class="material-playback-meta"><span id="video-time">00:00 / 00:00</span><span id="video-file-name">尚未选择视频</span></div>
+    <div class="material-timeline-card">
+      <div><strong>拆片时间轴预览</strong><small id="split-playhead">播放位置 00:00</small></div>
+      <div id="split-timeline" class="split-timeline"><span class="muted small">生成拆片方案后显示</span></div>
+      <div class="split-position"><span id="split-position-bar"></span></div>
+      <small id="selected-segment-caption">当前片段：未选择</small>
+    </div>
+  </section>
+
+  <section class="card material-detail-panel">
+    <div class="material-panel-title"><div><span class="material-panel-number">3</span><h2>素材设置</h2></div><span id="material-state" class="count-pill">未选择</span></div>
+    <div class="material-tabs" role="tablist" aria-label="素材设置栏目">
+      <button class="active" type="button" data-material-tab="info">素材信息</button>
+      <button type="button" data-material-tab="transcript">识别文案</button>
+      <button type="button" data-material-tab="split">拆片方案</button>
+      <button type="button" data-material-tab="export">导出设置</button>
+    </div>
+
+    <div class="material-tab-panel active" data-material-panel="info">
+      <div id="material-detail-grid" class="material-detail-grid"></div>
+      <div class="material-two-actions">
+        <button class="button primary" id="play-current" type="button">播放视频</button>
+        <button class="button secondary" id="copy-material-path" type="button">复制文件路径</button>
+        <button class="button secondary" id="rescan-current" type="button">重新读取</button>
+        <button class="button danger-outline" id="remove-current" type="button">从列表删除</button>
+      </div>
+    </div>
+
+    <div class="material-tab-panel" data-material-panel="transcript">
+      <div class="transcript-head"><div><h3>识别文案</h3><span id="transcript-count">0 字</span></div><button class="button primary tiny" id="copy-transcript" type="button">复制完整文案</button></div>
+      <p id="transcript-notice" class="material-panel-note">选中一条有声音的视频，点击“提取视频文案”。</p>
+      <details id="transcript-settings" class="material-settings-box">
+        <summary><span><strong>识别设置</strong><small id="transcript-summary">faster-whisper / small / 中文 / CPU int8</small></span></summary>
+        <div class="form-grid two">
+          <label class="field">识别模式<select id="transcript-mode"><option>速度优先</option><option selected>均衡模式</option><option>准确率优先</option></select></label>
+          <label class="field">使用模型<select id="transcript-model"><option>base</option><option selected>small</option><option>medium</option></select></label>
+        </div>
+        <div class="model-path-row"><label class="field">模型目录<input id="transcript-model-path" type="text" readonly placeholder="请在服务器上选择模型目录"></label><button class="button secondary" id="choose-model-path" type="button">选择模型目录</button></div>
+        <div class="form-grid two"><label class="field">产品词库<select id="transcript-lexicon"><option>不使用词库</option></select></label><div class="lexicon-actions"><button class="button ghost tiny" id="new-lexicon" type="button">新建</button><button class="button ghost tiny" id="save-lexicon" type="button">保存关键词</button><button class="button ghost tiny" id="delete-lexicon" type="button">删除</button></div></div>
+        <label class="field">产品关键词（逗号、顿号或换行分隔，最多 30 个）<textarea id="transcript-keywords" rows="3"></textarea></label>
+        <div class="material-check-grid">
+          <label><input id="transcript-vad" type="checkbox" checked>过滤静音和纯音乐</label><label><input id="transcript-punctuation" type="checkbox" checked>自动添加标点</label>
+          <label><input id="transcript-merge-short" type="checkbox" checked>合并过短分句</label><label><input id="transcript-fillers" type="checkbox">去除口头语</label>
+        </div>
+      </details>
+      <div class="transcript-view-tabs" role="tablist"><button class="active" type="button" data-transcript-view="full">完整文案</button><button type="button" data-transcript-view="segments">分段文案</button><button type="button" data-transcript-view="timed">时间轴文案</button></div>
+      <div class="transcript-view active" data-transcript-panel="full"><textarea id="transcript-full" class="transcript-editor" placeholder="识别结果将在这里显示，也可以手动编辑。"></textarea></div>
+      <div class="transcript-view" data-transcript-panel="segments">
+        <div class="segmented-toolbar"><button class="button primary tiny" id="add-transcript-segment" type="button">新增一段</button><button class="button secondary tiny" id="save-segments" type="button">保存修改</button><button class="button ghost tiny" id="discard-segments" type="button">放弃修改</button><span id="segment-edit-state">当前分段修改已保存</span></div>
+        <div id="transcript-segments" class="transcript-segments"></div>
+        <section class="chapter-directory-box">
+          <div class="subsection-head"><div><h3>生成混剪章节目录</h3><p>按当前分段建立“01-标题”章节文件夹，已有素材不会删除。</p></div></div>
+          <div class="form-grid two"><label class="field">项目总文件夹名称<input id="chapter-project-name" type="text"></label><label class="field">总保存位置<div class="inline-field"><input id="chapter-base-directory" type="text" readonly><button class="button secondary" id="choose-chapter-base" type="button">选择</button></div></label></div>
+          <p id="chapter-project-path" class="path-preview">最终项目路径：请设置项目名称和总保存位置</p>
+          <div class="chapter-selection-toolbar"><strong>文件夹名称</strong><span><button class="button ghost tiny" id="select-all-folders" type="button">全选</button><button class="button ghost tiny" id="unselect-all-folders" type="button">取消</button></span></div>
+          <div id="chapter-folder-list" class="chapter-folder-list"></div>
+          <div class="material-action-grid"><button class="button secondary" id="preview-chapter-directory" type="button">预览目录</button><button class="button primary" id="generate-chapter-directory" type="button">生成章节文件夹</button><button class="button secondary" id="copy-chapter-project" type="button">复制项目路径</button><button class="button secondary" id="send-to-mixer" type="button">发送到批量混剪</button></div>
+          <pre id="chapter-directory-preview" class="directory-preview">目录结构预览将在这里显示</pre>
+        </section>
+      </div>
+      <div class="transcript-view" data-transcript-panel="timed"><pre id="transcript-timed" class="timed-transcript">当前识别结果暂无时间轴数据。</pre></div>
+      <div class="material-action-grid transcript-actions"><button class="button primary" id="extract-transcript" type="button">提取视频文案</button><button class="button secondary" id="reextract-transcript" type="button">重新识别</button><button class="button secondary" id="save-transcript" type="button">保存修改</button><button class="button danger-outline" id="clear-transcript" type="button">清空</button></div>
+      <div class="unavailable-actions"><button disabled>导出 TXT</button><button disabled>导出 SRT</button><button disabled>字幕处理</button><button disabled>加入混剪章节</button><p>原版以上功能尚未开放，网页版保持相同状态。</p></div>
+    </div>
+
+    <div class="material-tab-panel" data-material-panel="split">
+      <div class="material-action-grid three"><button class="button primary" id="generate-split-plan" type="button">生成拆片方案</button><button class="button secondary" id="restore-split-plan" type="button">恢复自动方案</button><button class="button danger-outline" id="clear-split-plan" type="button">清空拆片方案</button></div>
+      <div class="simulation-note"><strong>模拟方案</strong><span>与原版一致：当前只生成和编辑拆片时间点，不会切割视频文件。</span></div>
+      <p id="split-notice" class="material-panel-note">尚未生成拆片方案，请先完成文案识别。</p>
+      <div class="split-editor"><strong id="selected-segment-title">当前片段：未选择</strong><div class="form-grid two"><label class="field">开始时间<input id="split-start" type="number" min="0" step="0.001" value="0.000"></label><label class="field">结束时间<input id="split-end" type="number" min="0" step="0.001" value="0.000"></label></div><div class="material-two-actions"><button class="button primary" id="save-split-time" type="button">保存时间修改</button><button class="button secondary" id="split-at-playhead" type="button">在播放位置拆分</button></div></div>
+      <div id="split-segment-list" class="split-segment-list"></div>
+    </div>
+
+    <div class="material-tab-panel" data-material-panel="export">
+      <h3>拆片导出设置</h3>
+      <label class="field">输出目录<div class="inline-field"><input id="split-output-directory" type="text" readonly placeholder="请选择服务器输出目录"><button class="button secondary" id="choose-split-output" type="button">选择目录</button></div></label>
+      <label class="field">文件命名规则<input id="split-naming-rule" type="text" value="{原文件名}_片段_{序号}"></label>
+      <div class="material-check-grid export-checks"><label><input id="split-keep-audio" type="checkbox" checked>保留原视频音频</label><label><input id="split-export-full" type="checkbox" checked>导出完整文案</label><label><input id="split-export-segments" type="checkbox" checked>导出分段文案</label><label><input id="split-export-txt" type="checkbox" checked>导出 TXT</label><label><input id="split-export-srt" type="checkbox">导出 SRT</label></div>
+      <button class="button primary wide" id="save-export-settings" type="button">保存导出设置</button>
+      <div class="unavailable-actions export-disabled"><button disabled>导出选中片段</button><button disabled>导出全部片段</button><p>原版真实视频切割尚未接入，因此这两个按钮保持禁用。</p></div>
+    </div>
+  </section>
+</div>
+
+<section class="card material-task-bar"><div><strong id="material-task-status">任务队列空闲</strong><div class="material-progress"><span id="material-progress-bar"></span></div><small id="material-task-result">成功 0 · 失败 0</small></div><button class="button danger-outline" id="cancel-material-task" type="button">取消当前任务</button><pre id="material-log">素材扫描日志将在这里显示。</pre></section>
+
+<dialog id="material-path-dialog" class="path-dialog"><form method="dialog" class="dialog-card"><div class="dialog-head"><div><p class="eyebrow">服务器共享目录</p><h2 id="material-dialog-title">选择目录</h2></div><button class="icon-button" value="cancel" aria-label="关闭">×</button></div><div id="material-path-current" class="breadcrumb">可访问的根目录</div><div class="folder-tools"><input id="material-folder-search" type="search" placeholder="搜索当前目录"><button id="material-refresh-folders" class="button ghost tiny" type="button">刷新</button><span id="material-folder-count" class="muted small"></span></div><div id="material-folder-list" class="folder-list"></div><div class="dialog-actions"><button class="button ghost" value="cancel">取消</button><button id="material-select-current" class="button primary" type="button">选择此文件夹</button></div></form></dialog>
+{% endblock %}
+{% block scripts %}<script src="/static/js/materials.js?v=20260813-5"></script>{% endblock %}

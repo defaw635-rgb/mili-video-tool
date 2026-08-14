@@ -498,6 +498,8 @@ class ChapterMixer:
         media_cache: MediaProbeCache | None = None,
         cancel_event: threading.Event | None = None,
         diversity_settings: BatchDiversitySettings | None = None,
+        ffmpeg_threads: int | None = None,
+        temp_root: Path | None = None,
     ):
         self.ffmpeg = ffmpeg_path
         self.ffprobe = ffprobe_from_ffmpeg(ffmpeg_path)
@@ -509,6 +511,10 @@ class ChapterMixer:
         self.log = log
         self.media_cache = media_cache or MediaProbeCache(self.ffprobe, log)
         self.cancel_event = cancel_event or threading.Event()
+        self.ffmpeg_threads = max(1, int(ffmpeg_threads)) if ffmpeg_threads else None
+        self.temp_root = Path(temp_root) if temp_root else None
+        if self.temp_root:
+            self.temp_root.mkdir(parents=True, exist_ok=True)
         self.rng = random.Random(options.random_seed)
         self.diversity_settings = diversity_settings or BatchDiversitySettings(enabled=False)
         self.batch_seed = (
@@ -1196,6 +1202,9 @@ class ChapterMixer:
         self.check_cancelled()
         if stage:
             self.log(f"处理阶段：{stage}")
+        cmd = [str(item) for item in cmd]
+        if self.ffmpeg_threads and "libx264" in cmd and "-threads" not in cmd:
+            cmd[-1:-1] = ["-threads", str(self.ffmpeg_threads)]
         return run_command(cmd, self.log, cancel_event=self.cancel_event)
 
     def emergency_duration_result(
@@ -2207,7 +2216,10 @@ class ChapterMixer:
         partial_output.unlink(missing_ok=True)
         expected_duration = 0.0
         try:
-            with tempfile.TemporaryDirectory(prefix="mx_") as temp_name:
+            with tempfile.TemporaryDirectory(
+                prefix="mx_",
+                dir=str(self.temp_root) if self.temp_root else None,
+            ) as temp_name:
                 temp_dir = Path(temp_name)
                 chapter_clips = []
                 for index, chapter in enumerate(project.chapters, start=1):

@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>登录 · MIXFLOW 内容智能生产平台</title>
+  <link rel="icon" href="/static/img/mixflow-mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/css/app.css?v=20260814-1">
+</head>
+<body class="login-body">
+  <main class="login-card">
+    <div class="login-brand"><img class="brand-mark large" src="/static/img/mixflow-mark.svg" alt="MIXFLOW"><div><strong>MIXFLOW</strong><small>ENTERPRISE CONTENT OPERATIONS</small></div></div>
+    <p class="eyebrow">企业内网 · 内容智能生产平台</p>
+    <h1>欢迎回到工作台</h1>
+    <p class="login-intro">登录后进入你的独立工作台。视频处理会在公司主机继续运行，关闭浏览器也不会中断。</p>
+    <form id="login-form" class="stack-form">
+      <label>用户名<input name="username" autocomplete="username" required autofocus placeholder="请输入员工账号"></label>
+      <label>密码<input name="password" type="password" autocomplete="current-password" required placeholder="请输入密码"></label>
+      <p id="login-error" class="form-error" hidden></p>
+      <button class="button primary wide" type="submit">登录工作台</button>
+    </form>
+    <p class="login-help">账号由管理员创建。如无法登录，请联系平台管理员。</p>
+  </main>
+  <script>
+    document.querySelector('#login-form').addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = event.currentTarget.querySelector('button');
+      const error = document.querySelector('#login-error');
+      button.disabled = true; button.textContent = '正在登录…'; error.hidden = true;
+      try {
+        const data = Object.fromEntries(new FormData(event.currentTarget));
+        const response = await fetch('/api/auth/login', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(data)});
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.detail || '登录失败');
+        location.href = '/';
+      } catch (exception) {
+        error.textContent = exception.message; error.hidden = false;
+        button.disabled = false; button.textContent = '登录工作台';
+      }
+    });
+  </script>
+</body>
+</html>

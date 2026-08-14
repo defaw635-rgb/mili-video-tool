@@ -1,0 +1,17 @@
+{
+  "host": "0.0.0.0",
+  "port": 8000,
+  "database_path": "data/mixer_web.db",
+  "log_dir": "logs/jobs",
+  "runtime_dir": "runtime/jobs",
+  "ffmpeg_path": "ffmpeg.exe",
+  "ffprobe_path": "ffprobe.exe",
+  "session_hours": 12,
+  "max_concurrent_jobs": 3,
+  "ffmpeg_threads_per_job": 4,
+  "include_local_drives": true,
+  "allowed_roots": [
+    "\\\\192.168.25.250\\视频剪辑\\剪辑",
+    "D:\\混剪输出"
+  ]
+}

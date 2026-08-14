@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block title %}批量混剪 · MIXFLOW{% endblock %}
+{% block content %}
+<section class="page-heading">
+  <div><p class="eyebrow">我的混剪工作台</p><h1>创建批量混剪任务</h1><p>选择共享盘项目，核对章节规则后交给公司主机处理。</p></div>
+  <div class="host-note"><span class="status-dot"></span><div><strong>主机在线处理</strong><small>网页关闭后任务仍会继续</small></div></div>
+</section>
+
+<section class="platform-strip" aria-label="平台能力">
+  <div><span class="platform-icon compute">◆</span><p><strong>集中式算力</strong><small>最高 {{ max_concurrent_jobs }} 个重型任务并行</small></p></div>
+  <div><span class="platform-icon storage">▰</span><p><strong>统一存储</strong><small>本机盘符、映射盘与 NAS 共享目录</small></p></div>
+  <div><span class="platform-icon secure">✓</span><p><strong>账号隔离</strong><small>项目、参数、任务和日志相互独立</small></p></div>
+</section>
+
+<div class="workspace-grid">
+  <aside class="sidebar-stack">
+    <section class="card project-card">
+      <div class="card-title"><div><span class="step">1</span><h2>选择项目</h2></div></div>
+      <p class="muted">从主机磁盘、映射盘或管理员开放的 NAS 中选择项目。</p>
+      <div id="project-empty" class="project-empty"><span class="folder-icon">⌂</span><strong>尚未选择项目</strong><small>支持 UNC 公司共享盘路径</small></div>
+      <div id="project-selected" class="selected-project" hidden><strong id="project-name"></strong><code id="project-path"></code><small id="project-summary"></small></div>
+      <button class="button secondary wide" id="choose-project">选择项目</button>
+      <div class="recent-block"><h3>最近使用</h3><div id="recent-projects" class="recent-list"><span class="muted small">正在读取…</span></div></div>
+    </section>
+
+    <section class="card bgm-card">
+      <div class="card-title"><div><span class="step">2</span><h2>背景音乐</h2></div><span id="bgm-count" class="count-pill">0 首</span></div>
+      <label class="field">BGM 音量<div class="range-row"><input id="bgm-volume" type="range" min="0" max="100" value="18"><output id="bgm-volume-value">18%</output></div></label>
+      <div class="segmented" role="group" aria-label="背景音乐随机方式">
+        <label><input type="radio" name="bgm-same" value="true" checked><span>整批固定</span></label>
+        <label><input type="radio" name="bgm-same" value="false"><span>每条随机</span></label>
+      </div>
+      <label class="field compact">从第几个章节开始<input id="bgm-start" type="number" min="1" value="1"></label>
+      <details class="bgm-library"><summary>查看已识别的 BGM</summary><div id="bgm-list" class="bgm-list"><span class="muted small">选择项目后显示</span></div></details>
+    </section>
+  </aside>
+
+  <section class="card chapter-workspace">
+    <div class="card-title chapter-heading"><div><span class="step">3</span><div><h2>章节设置</h2><p>每个章节的规则独立保存</p></div></div><span id="chapter-count" class="count-pill">0 个章节</span></div>
+    <div id="chapter-placeholder" class="large-placeholder"><span>01</span><h3>选择项目后自动识别章节</h3><p>系统会读取一级章节文件夹中的视频、图片和配音。</p></div>
+    <div id="chapter-interface" class="chapter-interface" hidden>
+      <div class="chapter-tabs" id="chapter-tabs" role="tablist"></div>
+      <div class="rule-panel">
+        <div class="rule-panel-head"><div><p class="eyebrow">当前章节</p><h3 id="active-chapter-name"></h3></div><div class="asset-stats"><span><b id="active-video-count">0</b> 视频</span><span><b id="active-audio-count">0</b> 配音</span></div></div>
+        <div class="form-grid two">
+          <label class="field">章节模式<select id="rule-mode"><option value="为配音填充画面">为配音填充画面</option><option value="无配音 固定素材数">无配音 固定素材数</option></select></label>
+          <label class="field" id="rule-pick-count-field">固定素材数<input id="rule-pick-count" type="number" min="1" value="1"><small>仅用于“无配音 固定素材数”模式</small></label>
+        </div>
+        <div class="option-list">
+          <label class="check-row"><input id="rule-remove-audio" type="checkbox" checked><span><strong>去除视频素材原音</strong><small>配音章节通常建议开启</small></span></label>
+          <label class="check-row" id="rule-smart-duration-row"><input id="rule-smart-duration" type="checkbox" checked><span><strong>自动时长适配</strong><small>按配音时长安全补齐并裁剪画面</small></span></label>
+        </div>
+        <div class="distribution-title"><div><strong>素材分配方式</strong><small>本章节独立设置</small></div></div>
+        <div class="choice-cards">
+          <label><input type="radio" name="distribution" value="智能降重" checked><span><b>智能降重</b><small>顺序轮询，时长优先，自动跳过回补</small></span></label>
+          <label><input type="radio" name="distribution" value="严格均衡"><span><b>严格均衡</b><small>整批预分配，素材使用次数尽量一致</small></span></label>
+        </div>
+        <details class="advanced" hidden><summary>高级降重设置</summary><div class="form-grid four">
+          <label class="field">单素材最多使用<input id="rule-max-usage" type="number" min="1" value="4"></label>
+          <label class="field">最大重合度<input id="rule-max-overlap" type="number" min="0" max="1" step="0.05" value="1"></label>
+          <label class="field">最低不同章节比例<input id="rule-min-difference" type="number" min="0" max="1" step="0.05" value="0"></label>
+          <label class="field">重试次数<input id="rule-retries" type="number" min="1" max="500" value="100"></label>
+        </div><label class="check-row inline"><input id="rule-auto-relax" type="checkbox" checked><span><strong>素材不足时自动放宽使用上限</strong></span></label></details>
+      </div>
+    </div>
+  </section>
+
+  <aside class="card export-card">
+    <div class="card-title"><div><span class="step">4</span><h2>整体输出</h2></div></div>
+    <label class="field emphasis">生成条数<input id="versions" type="number" min="1" max="1000" value="1"></label>
+    <label class="field">画幅<select id="aspect"><option value="1080x1920">9:16 · 1080×1920</option><option value="1080x1440">3:4 · 1080×1440</option></select></label>
+    <div class="form-grid two tight"><label class="field">FPS<input id="fps" type="number" min="1" max="120" value="30"></label><label class="field">CRF<input id="crf" type="number" min="0" max="51" value="6"><small>越小画质越高</small></label></div>
+    <label class="field">随机种子<input id="random-seed" type="number" placeholder="留空则每批随机"></label>
+    <label class="field">输出到<input id="output-path" type="text" readonly placeholder="请选择服务器输出目录"></label>
+    <button class="button secondary wide" id="choose-output">选择输出目录</button>
+    <div class="safe-output"><span>✓</span><p><strong>自动防覆盖</strong><small>每个任务会新建“时间_用户_任务号”子目录</small></p></div>
+    <p id="submit-error" class="form-error" hidden></p>
+    <button class="button primary wide large" id="start-job" disabled>开始混剪</button>
+    <p id="submit-hint" class="submit-hint">请先选择项目和输出目录</p>
+    <p class="button-help"><span id="save-state">参数会自动保存</span> · 提交后可到“我的任务”查看进度和日志</p>
+  </aside>
+</div>
+
+<dialog id="path-dialog" class="path-dialog">
+  <form method="dialog" class="dialog-card">
+    <div class="dialog-head"><div><p class="eyebrow">MIXFLOW STORAGE</p><h2 id="dialog-title">选择项目</h2></div><button class="icon-button" value="cancel" aria-label="关闭">×</button></div>
+    <div class="storage-overview"><span class="status-dot"></span><p><strong id="storage-overview-title">正在检测服务器存储…</strong><small id="storage-overview-detail">支持本机盘符、映射网络盘和 UNC NAS 路径</small></p><button type="button" class="button ghost tiny" id="show-storage-roots">存储首页</button></div>
+    <div class="breadcrumb" id="path-current">可访问的根目录</div>
+      <div class="manual-path-row"><input id="manual-path" placeholder="输入服务器路径，例如 D:\项目 或 \\NAS\视频"><button type="button" class="button secondary" id="open-manual-path">打开路径</button></div>
+      <div class="folder-tools"><input id="folder-search" placeholder="搜索当前目录中的文件夹"><button type="button" class="button ghost tiny" id="refresh-folders">刷新</button><span id="folder-count" class="muted small"></span></div>
+      <p id="path-error" class="storage-error" hidden></p>
+      <div id="folder-list" class="folder-list"></div>
+    <p class="storage-help">NAS 显示无权限时，请在服务器主机双击 <b>连接NAS.cmd</b>，然后点击刷新；密码不会保存到网页。</p>
+    <div class="dialog-actions"><button class="button ghost" value="cancel">取消</button><button id="select-current" class="button primary" type="button">选择此文件夹</button></div>
+  </form>
+</dialog>
+{% endblock %}
+{% block scripts %}<script src="/static/js/mixer.js?v=20260814-1"></script>{% endblock %}

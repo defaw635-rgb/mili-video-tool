@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}账户 · 内容部平台{% endblock %}
+{% block content %}
+<section class="page-heading"><div><p class="eyebrow">个人账户</p><h1>{{ user.username }}</h1><p>你的项目、章节参数、任务和日志都按此账号独立保存。</p></div></section>
+<section class="card account-card"><div class="account-avatar">{{ user.username[0] | upper }}</div><div><h2>{{ user.username }}</h2><p class="muted">{{ '管理员' if user.is_admin else '员工账号' }}</p></div><button id="logout-button" class="button danger-outline">退出登录</button></section>
+<section class="isolation-grid"><div class="card"><span>◉</span><h3>参数独立</h3><p>即使使用同一个共享盘项目，不同账号也能保存不同的章节规则和输出设置。</p></div><div class="card"><span>▤</span><h3>任务独立</h3><p>你只能查看和取消自己的任务；管理员可协助处理异常任务。</p></div><div class="card"><span>▶</span><h3>主机执行</h3><p>FFmpeg 只在公司主机运行，关闭浏览器不会停止已经提交的任务。</p></div></section>
+{% endblock %}
+{% block scripts %}<script>document.querySelector('#logout-button').addEventListener('click', async()=>{await api('/api/auth/logout',{method:'POST'});location.href='/login';});</script>{% endblock %}
+

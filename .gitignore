@@ -1,17 +1,33 @@
 __pycache__/
-*.pyc
-*.pyo
-
+*.py[cod]
 *.bak
+*.log
+.pytest_cache/
+.coverage
 
 .env
 .env.*
+!.env.example
 
+runtime/
 ffmpeg.exe
 ffprobe.exe
 
-*.log
+data/*
+!data/.gitkeep
+logs/
 temp/
 cache/
 output/
-runtime/
+
+*.db
+*.db-shm
+*.db-wal
+
+server_config.json
+
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
