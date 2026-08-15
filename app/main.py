@@ -75,7 +75,7 @@ def create_app(config: ServerConfig | None = None, mixer_service: MixerService |
         service_state.jobs.shutdown_all()
 
     app = FastAPI(
-        title="内容部 · AI批量混剪平台", docs_url=None, redoc_url=None, lifespan=lifespan
+        title="QiFan SmartCut · 奇凡智剪工作台", docs_url=None, redoc_url=None, lifespan=lifespan
     )
     app.state.services = service_state
     templates = Jinja2Templates(directory=str(cfg.base_dir / "app" / "templates"))

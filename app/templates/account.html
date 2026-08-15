@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block title %}账户 · 内容部平台{% endblock %}
+{% block title %}账户 · QiFan SmartCut{% endblock %}
 {% block content %}
 <section class="page-heading"><div><p class="eyebrow">个人账户</p><h1>{{ user.username }}</h1><p>你的项目、章节参数、任务和日志都按此账号独立保存。</p></div></section>
 <section class="card account-card"><div class="account-avatar">{{ user.username[0] | upper }}</div><div><h2>{{ user.username }}</h2><p class="muted">{{ '管理员' if user.is_admin else '员工账号' }}</p></div><button id="logout-button" class="button danger-outline">退出登录</button></section>

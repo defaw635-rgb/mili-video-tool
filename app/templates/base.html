@@ -4,30 +4,55 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token }}">
-  <title>{% block title %}MIXFLOW · 内容智能生产平台{% endblock %}</title>
-  <link rel="icon" href="/static/img/mixflow-mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="/static/css/app.css?v=20260814-1">
+  <title>{% block title %}QiFan SmartCut · 奇凡智剪工作台{% endblock %}</title>
+  <link rel="icon" href="/static/img/qifan-smartcut-mark.png?v=20260815-2" type="image/png">
+  <link rel="stylesheet" href="/static/css/app.css?v=20260815-2">
   {% block head %}{% endblock %}
 </head>
-<body>
-  <header class="topbar">
-    <a class="brand" href="/">
-      <img class="brand-mark" src="/static/img/mixflow-mark.svg" alt="MIXFLOW">
-      <span><strong>MIXFLOW</strong><small>内容智能生产平台</small></span>
-      <em>INTRANET</em>
-    </a>
-    <nav class="nav" aria-label="主导航">
-      <a class="{{ 'active' if page == 'mixer' else '' }}" href="/">批量混剪</a>
-      <a class="{{ 'active' if page == 'materials' else '' }}" href="/materials">素材处理工作台</a>
-      <a class="{{ 'active' if page == 'jobs' else '' }}" href="/jobs">我的任务</a>
-      <a class="{{ 'active' if page == 'account' else '' }}" href="/account">账户</a>
-      {% if user.is_admin %}<a class="{{ 'active' if page == 'admin' else '' }}" href="/admin">管理后台</a>{% endif %}
-    </nav>
-    <div class="user-chip"><span class="server-live"><span class="status-dot"></span>主机在线</span><span class="user-avatar">{{ user.username[:1] | upper }}</span>{{ user.username }}</div>
-  </header>
-  <main class="page-shell">{% block content %}{% endblock %}</main>
+{% set page_names = {'mixer':'批量混剪', 'materials':'素材处理', 'jobs':'我的任务', 'account':'账户', 'admin':'管理后台'} %}
+{% set page_groups = {'mixer':'生产工具', 'materials':'生产工具', 'jobs':'任务中心', 'account':'个人中心', 'admin':'系统设置'} %}
+<body class="app-body">
+  <div class="app-layout">
+    <aside class="app-sidebar">
+      <a class="brand" href="/" aria-label="QiFan SmartCut 首页">
+        <img class="brand-mark" src="/static/img/qifan-smartcut-mark.png?v=20260815-2" alt="QiFan SmartCut Logo">
+        <span><strong>QiFan SmartCut</strong><small>奇凡智剪工作台</small></span>
+      </a>
+      <nav class="sidebar-nav" aria-label="主导航">
+        <a class="{{ 'active' if page == 'mixer' else '' }}" href="/">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="7" r="3"/><circle cx="6" cy="17" r="3"/><path d="m8.6 8.5 10.8 6M8.6 15.5 19.4 9M14 12l5.5 5.5"/></svg><span>批量混剪</span>
+        </a>
+        <a class="{{ 'active' if page == 'materials' else '' }}" href="/materials">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 3v18M12 7h4M12 11h4M12 15h4"/></svg><span>素材处理</span>
+        </a>
+        <a class="{{ 'active' if page == 'jobs' else '' }}" href="/jobs">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="17" rx="2"/><path d="M9 4V2M15 4V2M8 9h8M8 13h5M8 17h4"/></svg><span>我的任务</span>
+        </a>
+      </nav>
+      <nav class="sidebar-nav sidebar-nav-bottom" aria-label="账户导航">
+        <a class="{{ 'active' if page == 'account' else '' }}" href="/account">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c.7-4.1 3.4-6 8-6s7.3 1.9 8 6"/></svg><span>账户</span>
+        </a>
+        {% if user.is_admin %}<a class="{{ 'active' if page == 'admin' else '' }}" href="/admin">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.6v-.2h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z"/></svg><span>管理后台</span>
+        </a>{% endif %}
+      </nav>
+    </aside>
+    <section class="app-main">
+      <header class="topbar">
+        <div class="breadcrumb-nav"><span>{{ page_groups.get(page, '工作台') }}</span><i>/</i><strong>{{ page_names.get(page, '工作台') }}</strong></div>
+        <div class="topbar-actions">
+          <label class="global-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg><input type="search" placeholder="搜索任务、素材、项目…" aria-label="全局搜索"></label>
+          <span class="notification" aria-label="通知"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><i></i></span>
+          <span class="server-live"><span class="status-dot"></span>主机在线</span>
+          <a class="user-avatar" href="/account" aria-label="账户 {{ user.username }}">{{ user.username[:1] | upper }}</a>
+        </div>
+      </header>
+      <main class="page-shell">{% block content %}{% endblock %}</main>
+    </section>
+  </div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
-  <script src="/static/js/common.js?v=20260814-1"></script>
+  <script src="/static/js/common.js?v=20260815-1"></script>
   {% block scripts %}{% endblock %}
 </body>
 </html>

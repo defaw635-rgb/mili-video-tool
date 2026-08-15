@@ -1,10 +1,9 @@
 {% extends "base.html" %}
-{% block title %}素材处理工作台 · 内容部平台{% endblock %}
+{% block title %}素材处理工作台 · QiFan SmartCut{% endblock %}
 {% block content %}
 <section class="material-heading">
   <div><p class="eyebrow">服务器素材处理</p><h1>素材处理工作台</h1><p id="material-stats">共 0 条 · 可用 0 条 · 失败 0 条</p></div>
   <div class="material-heading-actions">
-    <button class="button ghost" id="clear-materials" type="button">清空列表</button>
     <button class="button secondary" id="add-material-folder" type="button">添加文件夹</button>
     <button class="button primary" id="add-material-files" type="button">添加视频</button>
   </div>
@@ -21,6 +20,7 @@
       <button class="button ghost tiny" id="remove-selected" type="button">删除选中</button>
       <button class="button ghost tiny" id="retry-failed" type="button">重读失败</button>
       <button class="button ghost tiny" id="open-material-location" type="button">复制所在路径</button>
+      <button class="button ghost tiny" id="clear-materials" type="button">清空列表</button>
     </div>
     <div id="material-list" class="material-list" aria-live="polite">
       <div class="material-empty"><span>▶</span><strong>尚未添加素材</strong><small>点击“添加视频”或“添加文件夹”开始</small></div>

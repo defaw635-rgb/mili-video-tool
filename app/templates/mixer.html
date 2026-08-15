@@ -1,15 +1,15 @@
 {% extends "base.html" %}
-{% block title %}批量混剪 · MIXFLOW{% endblock %}
+{% block title %}批量混剪 · QiFan SmartCut{% endblock %}
 {% block content %}
 <section class="page-heading">
-  <div><p class="eyebrow">我的混剪工作台</p><h1>创建批量混剪任务</h1><p>选择共享盘项目，核对章节规则后交给公司主机处理。</p></div>
-  <div class="host-note"><span class="status-dot"></span><div><strong>主机在线处理</strong><small>网页关闭后任务仍会继续</small></div></div>
+  <div><p class="eyebrow">我的混剪工作台</p><h1>创建批量混剪任务</h1><p>选择共享盘项目，按章节规则自动识别并批量生成混剪视频。</p></div>
 </section>
 
-<section class="platform-strip" aria-label="平台能力">
-  <div><span class="platform-icon compute">◆</span><p><strong>集中式算力</strong><small>最高 {{ max_concurrent_jobs }} 个重型任务并行</small></p></div>
-  <div><span class="platform-icon storage">▰</span><p><strong>统一存储</strong><small>本机盘符、映射盘与 NAS 共享目录</small></p></div>
-  <div><span class="platform-icon secure">✓</span><p><strong>账号隔离</strong><small>项目、参数、任务和日志相互独立</small></p></div>
+<section class="workflow-strip" aria-label="任务配置步骤">
+  <div class="complete"><span>✓</span><p><strong>选择项目</strong><small>从共享盘选择项目</small></p></div>
+  <div class="complete"><span>✓</span><p><strong>背景音乐</strong><small>配置 BGM 与时长</small></p></div>
+  <div class="active"><span>3</span><p><strong>章节设置</strong><small>设置识别规则与章节</small></p></div>
+  <div><span>4</span><p><strong>整体输出</strong><small>配置输出参数</small></p></div>
 </section>
 
 <div class="workspace-grid">
@@ -83,7 +83,7 @@
 
 <dialog id="path-dialog" class="path-dialog">
   <form method="dialog" class="dialog-card">
-    <div class="dialog-head"><div><p class="eyebrow">MIXFLOW STORAGE</p><h2 id="dialog-title">选择项目</h2></div><button class="icon-button" value="cancel" aria-label="关闭">×</button></div>
+    <div class="dialog-head"><div><p class="eyebrow">QIFAN SMARTCUT STORAGE</p><h2 id="dialog-title">选择项目</h2></div><button class="icon-button" value="cancel" aria-label="关闭">×</button></div>
     <div class="storage-overview"><span class="status-dot"></span><p><strong id="storage-overview-title">正在检测服务器存储…</strong><small id="storage-overview-detail">支持本机盘符、映射网络盘和 UNC NAS 路径</small></p><button type="button" class="button ghost tiny" id="show-storage-roots">存储首页</button></div>
     <div class="breadcrumb" id="path-current">可访问的根目录</div>
       <div class="manual-path-row"><input id="manual-path" placeholder="输入服务器路径，例如 D:\项目 或 \\NAS\视频"><button type="button" class="button secondary" id="open-manual-path">打开路径</button></div>
