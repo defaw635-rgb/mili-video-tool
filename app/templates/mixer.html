@@ -1,98 +1,152 @@
 {% extends "base.html" %}
-{% block title %}批量混剪 · QiFan SmartCut{% endblock %}
+{% block title %}SmartCut - 测试版{% endblock %}
 {% block content %}
-<section class="page-heading">
-  <div><p class="eyebrow">我的混剪工作台</p><h1>创建批量混剪任务</h1><p>选择共享盘项目，按章节规则自动识别并批量生成混剪视频。</p></div>
+<section class="sc-page-head">
+  <div><p class="eyebrow">SMARTCUT MIXING WORKSPACE · TEST</p><h1>批量混剪工作台</h1><p>在一个工作台中管理章节、素材引用、混剪策略和整体输出。</p></div>
+  <div class="sc-page-actions"><span id="save-state" class="sc-save-state">参数会自动保存</span><button class="button secondary" id="change-project">切换项目</button></div>
 </section>
 
-<section class="workflow-strip" aria-label="任务配置步骤">
-  <div class="complete"><span>✓</span><p><strong>选择项目</strong><small>从共享盘选择项目</small></p></div>
-  <div class="complete"><span>✓</span><p><strong>背景音乐</strong><small>配置 BGM 与时长</small></p></div>
-  <div class="active"><span>3</span><p><strong>章节设置</strong><small>设置识别规则与章节</small></p></div>
-  <div><span>4</span><p><strong>整体输出</strong><small>配置输出参数</small></p></div>
+<section class="sc-workflow" aria-label="混剪流程">
+  <div class="active"><span>1</span><p><b>选择项目</b><small id="step-project">等待选择</small></p></div>
+  <div><span>2</span><p><b>背景音乐</b><small id="step-bgm">等待项目</small></p></div>
+  <div><span>3</span><p><b>章节设置</b><small id="step-chapters">管理素材与规则</small></p></div>
+  <div><span>4</span><p><b>整体输出</b><small id="step-output">配置生成参数</small></p></div>
 </section>
 
-<div class="workspace-grid">
-  <aside class="sidebar-stack">
-    <section class="card project-card">
-      <div class="card-title"><div><span class="step">1</span><h2>选择项目</h2></div></div>
-      <p class="muted">从主机磁盘、映射盘或管理员开放的 NAS 中选择项目。</p>
-      <div id="project-empty" class="project-empty"><span class="folder-icon">⌂</span><strong>尚未选择项目</strong><small>支持 UNC 公司共享盘路径</small></div>
-      <div id="project-selected" class="selected-project" hidden><strong id="project-name"></strong><code id="project-path"></code><small id="project-summary"></small></div>
-      <button class="button secondary wide" id="choose-project">选择项目</button>
-      <div class="recent-block"><h3>最近使用</h3><div id="recent-projects" class="recent-list"><span class="muted small">正在读取…</span></div></div>
+<section id="workspace-empty" class="sc-empty-state card">
+  <div class="sc-empty-visual"><span>▶</span><i>✂</i></div>
+  <h2>尚未选择项目</h2>
+  <p>选择本机磁盘、移动硬盘或 NAS 中的项目根目录。SmartCut 只记录素材路径，不复制或删除源文件。</p>
+  <button class="button primary large" id="choose-project">选择项目</button>
+  <div class="sc-empty-recent"><h3>最近项目</h3><div id="empty-recent-projects" class="sc-recent-list"><span class="muted">正在读取…</span></div></div>
+</section>
+
+<section id="workspace-active" class="sc-workbench" hidden>
+  <aside class="sc-left-column">
+    <section class="card sc-project-card">
+      <div class="sc-project-icon">▰</div>
+      <div><strong id="project-name"></strong><small id="project-path"></small></div>
+      <button class="icon-button" id="edit-project" title="切换项目">✎</button>
     </section>
 
-    <section class="card bgm-card">
-      <div class="card-title"><div><span class="step">2</span><h2>背景音乐</h2></div><span id="bgm-count" class="count-pill">0 首</span></div>
-      <label class="field">BGM 音量<div class="range-row"><input id="bgm-volume" type="range" min="0" max="100" value="18"><output id="bgm-volume-value">18%</output></div></label>
-      <div class="segmented" role="group" aria-label="背景音乐随机方式">
-        <label><input type="radio" name="bgm-same" value="true" checked><span>整批固定</span></label>
-        <label><input type="radio" name="bgm-same" value="false"><span>每条随机</span></label>
-      </div>
-      <label class="field compact">从第几个章节开始<input id="bgm-start" type="number" min="1" value="1"></label>
-      <details class="bgm-library"><summary>查看已识别的 BGM</summary><div id="bgm-list" class="bgm-list"><span class="muted small">选择项目后显示</span></div></details>
+    <section class="card sc-chapter-card">
+      <div class="sc-panel-title"><div><h2>章节管理</h2><span id="chapter-total">0 个</span></div><button class="icon-button" id="refresh-project" title="重新扫描项目目录">↻</button></div>
+      <div class="sc-chapter-actions"><button class="button primary" id="new-chapter">＋ 新建章节</button><button class="button secondary" id="import-chapters">从文件夹导入</button></div>
+      <div id="chapter-list" class="sc-chapter-list" role="listbox"></div>
+      <div id="chapter-empty" class="sc-mini-empty" hidden><strong>暂无章节</strong><span>新建章节，或从项目一级文件夹导入</span></div>
+    </section>
+
+    <section class="card sc-recent-card">
+      <div class="sc-panel-title"><div><h2>最近项目</h2></div></div>
+      <div id="recent-projects" class="sc-recent-list"><span class="muted">正在读取…</span></div>
     </section>
   </aside>
 
-  <section class="card chapter-workspace">
-    <div class="card-title chapter-heading"><div><span class="step">3</span><div><h2>章节设置</h2><p>每个章节的规则独立保存</p></div></div><span id="chapter-count" class="count-pill">0 个章节</span></div>
-    <div id="chapter-placeholder" class="large-placeholder"><span>01</span><h3>选择项目后自动识别章节</h3><p>系统会读取一级章节文件夹中的视频、图片和配音。</p></div>
-    <div id="chapter-interface" class="chapter-interface" hidden>
-      <div class="chapter-tabs" id="chapter-tabs" role="tablist"></div>
-      <div class="rule-panel">
-        <div class="rule-panel-head"><div><p class="eyebrow">当前章节</p><h3 id="active-chapter-name"></h3></div><div class="asset-stats"><span><b id="active-video-count">0</b> 视频</span><span><b id="active-audio-count">0</b> 配音</span></div></div>
-        <div class="form-grid two">
-          <label class="field">章节模式<select id="rule-mode"><option value="为配音填充画面">为配音填充画面</option><option value="无配音 固定素材数">无配音 固定素材数</option></select></label>
-          <label class="field" id="rule-pick-count-field">固定素材数<input id="rule-pick-count" type="number" min="1" value="1"><small>仅用于“无配音 固定素材数”模式</small></label>
-        </div>
-        <div class="option-list">
-          <label class="check-row"><input id="rule-remove-audio" type="checkbox" checked><span><strong>去除视频素材原音</strong><small>配音章节通常建议开启</small></span></label>
-          <label class="check-row" id="rule-smart-duration-row"><input id="rule-smart-duration" type="checkbox" checked><span><strong>自动时长适配</strong><small>按配音时长安全补齐并裁剪画面</small></span></label>
-        </div>
-        <div class="distribution-title"><div><strong>素材分配方式</strong><small>本章节独立设置</small></div></div>
-        <div class="choice-cards">
-          <label><input type="radio" name="distribution" value="智能降重" checked><span><b>智能降重</b><small>顺序轮询，时长优先，自动跳过回补</small></span></label>
-          <label><input type="radio" name="distribution" value="严格均衡"><span><b>严格均衡</b><small>整批预分配，素材使用次数尽量一致</small></span></label>
-        </div>
-        <details class="advanced" hidden><summary>高级降重设置</summary><div class="form-grid four">
-          <label class="field">单素材最多使用<input id="rule-max-usage" type="number" min="1" value="4"></label>
-          <label class="field">最大重合度<input id="rule-max-overlap" type="number" min="0" max="1" step="0.05" value="1"></label>
-          <label class="field">最低不同章节比例<input id="rule-min-difference" type="number" min="0" max="1" step="0.05" value="0"></label>
-          <label class="field">重试次数<input id="rule-retries" type="number" min="1" max="500" value="100"></label>
-        </div><label class="check-row inline"><input id="rule-auto-relax" type="checkbox" checked><span><strong>素材不足时自动放宽使用上限</strong></span></label></details>
-      </div>
+  <main class="card sc-library-card">
+    <header class="sc-library-head">
+      <div><p class="eyebrow">当前章节</p><h2 id="active-chapter-name">请选择章节</h2><span id="active-chapter-count">0 个素材</span></div>
+      <div><button class="button primary" id="add-files">＋ 添加素材</button><button class="button secondary" id="add-folder">＋ 添加文件夹</button><button class="icon-button" id="chapter-more" title="章节操作">•••</button></div>
+    </header>
+
+    <div id="scan-banner" class="sc-scan-banner" hidden><span class="sc-spinner"></span><div><strong id="scan-title">正在扫描素材</strong><small id="scan-message">正在准备…</small></div><div class="sc-scan-progress"><i id="scan-progress"></i></div></div>
+
+    <div class="sc-filter-row">
+      <label class="sc-search"><span>⌕</span><input id="asset-search" type="search" placeholder="搜索素材名称或路径…"></label>
+      <select id="asset-type" aria-label="素材类型"><option value="all">全部类型</option><option value="video">视频</option><option value="image">图片</option><option value="audio">配音</option></select>
+      <select id="asset-status" aria-label="素材状态"><option value="all">全部状态</option><option value="enabled">已启用</option><option value="disabled">已停用</option><option value="missing">文件丢失</option></select>
+      <select id="asset-duration" aria-label="素材时长"><option value="all">全部时长</option><option value="0-3">0–3 秒</option><option value="3-5">3–5 秒</option><option value="5-10">5–10 秒</option><option value="10+">10 秒以上</option></select>
+      <select id="asset-sort" aria-label="素材排序"><option value="default">默认排序</option><option value="name">按名称</option><option value="duration">按时长</option><option value="created">按创建时间</option><option value="added">按添加时间</option></select>
+      <div class="sc-view-toggle"><button id="grid-view" class="active" title="网格视图">▦</button><button id="list-view" title="列表视图">☷</button></div>
     </div>
-  </section>
 
-  <aside class="card export-card">
-    <div class="card-title"><div><span class="step">4</span><h2>整体输出</h2></div></div>
-    <label class="field emphasis">生成条数<input id="versions" type="number" min="1" max="1000" value="1"></label>
-    <label class="field">画幅<select id="aspect"><option value="1080x1920">9:16 · 1080×1920</option><option value="1080x1440">3:4 · 1080×1440</option></select></label>
-    <div class="form-grid two tight"><label class="field">FPS<input id="fps" type="number" min="1" max="120" value="30"></label><label class="field">CRF<input id="crf" type="number" min="0" max="51" value="6"><small>越小画质越高</small></label></div>
-    <label class="field">随机种子<input id="random-seed" type="number" placeholder="留空则每批随机"></label>
-    <label class="field">输出到<input id="output-path" type="text" readonly placeholder="请选择服务器输出目录"></label>
-    <button class="button secondary wide" id="choose-output">选择输出目录</button>
-    <div class="safe-output"><span>✓</span><p><strong>自动防覆盖</strong><small>每个任务会新建“时间_用户_任务号”子目录</small></p></div>
-    <p id="submit-error" class="form-error" hidden></p>
-    <button class="button primary wide large" id="start-job" disabled>开始混剪</button>
-    <p id="submit-hint" class="submit-hint">请先选择项目和输出目录</p>
-    <p class="button-help"><span id="save-state">参数会自动保存</span> · 提交后可到“我的任务”查看进度和日志</p>
+    <div id="selection-bar" class="sc-selection-bar" hidden>
+      <strong>已选择 <span id="selected-count">0</span> 个素材</strong>
+      <select id="selection-target" aria-label="目标章节"></select>
+      <button data-bulk="move">移动到</button><button data-bulk="copy">复制到</button><button data-bulk="enable">启用</button><button data-bulk="disable">停用</button><button data-bulk="remove" class="danger">删除关联</button><button id="clear-selection">取消选择</button>
+    </div>
+
+    <div id="asset-empty" class="sc-library-empty" hidden>
+      <div>▧</div><h3>这个章节还没有素材</h3><p>添加单个/多个素材，或直接引用一个素材文件夹。</p>
+      <span><button class="button primary" data-empty-action="files">添加素材</button><button class="button secondary" data-empty-action="folder">添加文件夹</button></span>
+    </div>
+    <div id="asset-grid" class="sc-asset-grid" aria-live="polite"></div>
+    <footer class="sc-library-footer"><span id="asset-total">共 0 个素材</span><button class="button ghost" id="load-more" hidden>加载更多</button><span id="page-status"></span></footer>
+  </main>
+
+  <aside class="sc-right-column">
+    <section class="card sc-rule-card">
+      <div class="sc-panel-title"><div><h2>章节混剪设置</h2><span id="rule-chapter-name">未选择章节</span></div></div>
+      <label class="sc-switch-row"><span><b>启用章节</b><small>关闭后本次混剪跳过此章节</small></span><input id="chapter-enabled" type="checkbox" checked><i></i></label>
+      <div class="sc-rule-grid">
+        <label>每条视频抽取<select id="rule-pick-count"><option value="1">1 条素材</option><option value="2">2 条素材</option><option value="3">3 条素材</option><option value="4">4 条素材</option><option value="5">5 条素材</option></select></label>
+        <label>抽取方式<div class="sc-radio-line"><label><input type="radio" name="pick-mode" value="随机" checked>随机</label><label><input type="radio" name="pick-mode" value="顺序">顺序</label></div></label>
+      </div>
+      <label class="sc-rule-field">是否允许重复<select id="rule-repeat"><option value="false">同一成片不允许重复</option><option value="true">素材不足时允许重复</option></select></label>
+      <label class="sc-rule-field">章节位置<select id="rule-position"><option value="固定位置">固定位置</option><option value="随机位置">随机位置</option></select></label>
+      <label class="sc-rule-field">章节模式<select id="rule-mode"><option value="为配音填充画面">为配音填充画面</option><option value="无配音 固定素材数">无配音 · 固定素材数</option></select></label>
+      <details class="sc-rule-advanced"><summary>更多混剪规则</summary><div>
+        <label class="sc-check"><input id="rule-remove-audio" type="checkbox" checked><span>去除视频原音</span></label>
+        <label class="sc-check"><input id="rule-smart-duration" type="checkbox" checked><span>自动时长适配</span></label>
+        <label class="sc-rule-field">素材分配<select id="rule-distribution"><option value="智能降重">智能降重</option><option value="严格均衡">严格均衡</option></select></label>
+      </div></details>
+    </section>
+
+    <section class="card sc-overview-card">
+      <div class="sc-panel-title"><div><h2>混剪策略概览</h2></div></div>
+      <dl class="sc-overview-metrics"><div><dt>当前项目</dt><dd id="overview-project">—</dd></div><div><dt>启用章节</dt><dd id="overview-chapters">0</dd></div><div><dt>可用素材</dt><dd id="overview-assets">0</dd></div><div><dt>预计组合</dt><dd id="overview-combinations">0</dd></div><div><dt>预计视频时长</dt><dd id="overview-duration">—</dd></div></dl>
+      <div id="overview-chapter-list" class="sc-overview-chapters"></div>
+    </section>
+
+    <section class="card sc-output-card">
+      <div class="sc-panel-title"><div><h2>整体输出</h2><span id="bgm-summary">0 首 BGM</span></div></div>
+      <details class="sc-output-section" open><summary>背景音乐</summary><div>
+        <label>BGM 音量<div class="sc-range"><input id="bgm-volume" type="range" min="0" max="100" value="18"><output id="bgm-volume-value">18%</output></div></label>
+        <label>音乐策略<select id="bgm-same"><option value="true">整批使用同一首</option><option value="false">每条随机选择</option></select></label>
+        <label>从第几章开始<input id="bgm-start" type="number" min="1" value="1"></label>
+      </div></details>
+      <div class="sc-output-grid"><label>生成条数<input id="versions" type="number" min="1" max="1000" value="1"></label><label>画幅<select id="aspect"><option value="1080x1920">9:16 · 1080×1920</option><option value="1080x1440">3:4 · 1080×1440</option><option value="1920x1080">16:9 · 1920×1080</option></select></label><label>FPS<input id="fps" type="number" min="1" max="120" value="30"></label><label>CRF<input id="crf" type="number" min="0" max="51" value="6"></label></div>
+      <label class="sc-rule-field">随机种子<input id="random-seed" type="number" placeholder="留空则随机"></label>
+      <label class="sc-rule-field">输出目录<div class="sc-output-path"><input id="output-path" readonly placeholder="请选择输出目录"><button id="choose-output" class="button secondary">选择</button></div></label>
+      <div class="sc-safe-output"><span>✓</span><p><b>自动防覆盖</b><small>每次任务自动新建独立输出子目录</small></p></div>
+      <div class="sc-job-summary"><span>本次生成 <b id="job-versions">1</b> 条</span><span>使用章节 <b id="job-chapters">0</b> 个</span><span>可用素材 <b id="job-assets">0</b> 条</span></div>
+      <p id="submit-error" class="form-error" hidden></p>
+      <button class="button primary wide large" id="start-job" disabled>开始混剪</button>
+      <p id="submit-hint" class="submit-hint">请先选择项目</p>
+    </section>
   </aside>
-</div>
+</section>
 
-<dialog id="path-dialog" class="path-dialog">
+<dialog id="path-dialog" class="path-dialog sc-dialog">
   <form method="dialog" class="dialog-card">
-    <div class="dialog-head"><div><p class="eyebrow">QIFAN SMARTCUT STORAGE</p><h2 id="dialog-title">选择项目</h2></div><button class="icon-button" value="cancel" aria-label="关闭">×</button></div>
-    <div class="storage-overview"><span class="status-dot"></span><p><strong id="storage-overview-title">正在检测服务器存储…</strong><small id="storage-overview-detail">支持本机盘符、映射网络盘和 UNC NAS 路径</small></p><button type="button" class="button ghost tiny" id="show-storage-roots">存储首页</button></div>
+    <div class="dialog-head"><div><p class="eyebrow">SMARTCUT STORAGE</p><h2 id="dialog-title">选择项目</h2></div><button class="icon-button" value="cancel" aria-label="关闭">×</button></div>
+    <div class="storage-overview"><span class="status-dot"></span><p><strong id="storage-overview-title">正在检测服务器存储…</strong><small id="storage-overview-detail">本机磁盘、移动硬盘和 NAS 路径</small></p><button type="button" class="button ghost tiny" id="show-storage-roots">存储首页</button></div>
     <div class="breadcrumb" id="path-current">可访问的根目录</div>
-      <div class="manual-path-row"><input id="manual-path" placeholder="输入服务器路径，例如 D:\项目 或 \\NAS\视频"><button type="button" class="button secondary" id="open-manual-path">打开路径</button></div>
-      <div class="folder-tools"><input id="folder-search" placeholder="搜索当前目录中的文件夹"><button type="button" class="button ghost tiny" id="refresh-folders">刷新</button><span id="folder-count" class="muted small"></span></div>
-      <p id="path-error" class="storage-error" hidden></p>
-      <div id="folder-list" class="folder-list"></div>
-    <p class="storage-help">NAS 显示无权限时，请在服务器主机双击 <b>连接NAS.cmd</b>，然后点击刷新；密码不会保存到网页。</p>
+    <div class="manual-path-row"><input id="manual-path" placeholder="输入完整路径，例如 D:\项目 或 \\NAS\视频"><button type="button" class="button secondary" id="open-manual-path">打开路径</button></div>
+    <div class="folder-tools"><input id="folder-search" placeholder="搜索当前目录中的文件夹"><button type="button" class="button ghost tiny" id="refresh-folders">刷新</button><span id="folder-count" class="muted small"></span></div>
+    <p id="path-error" class="storage-error" hidden></p><div id="folder-list" class="folder-list"></div>
     <div class="dialog-actions"><button class="button ghost" value="cancel">取消</button><button id="select-current" class="button primary" type="button">选择此文件夹</button></div>
   </form>
 </dialog>
+
+<dialog id="asset-picker-dialog" class="sc-picker-dialog">
+  <form method="dialog" class="sc-picker-card">
+    <header><div><p class="eyebrow">REFERENCE ONLY · 不复制源文件</p><h2 id="asset-picker-title">添加素材</h2></div><button class="icon-button" value="cancel">×</button></header>
+    <div class="sc-picker-path"><button type="button" id="picker-parent" class="icon-button">←</button><input id="picker-current" readonly><button type="button" id="picker-manual-button" class="button secondary">打开路径</button></div>
+    <div class="sc-picker-tools"><input id="picker-search" type="search" placeholder="搜索当前目录…"><span id="picker-selection-count">已选择 0 个</span></div>
+    <p id="picker-error" class="form-error" hidden></p>
+    <div id="picker-list" class="sc-picker-list"></div>
+    <footer><p>仅保存文件路径引用，不复制、不移动、不删除原文件。</p><div><button class="button ghost" value="cancel">取消</button><button type="button" class="button primary" id="picker-confirm">添加所选素材</button></div></footer>
+  </form>
+</dialog>
+
+<dialog id="preview-dialog" class="sc-preview-dialog">
+  <div class="sc-preview-card">
+    <header><div><p class="eyebrow">素材预览</p><h2 id="preview-name"></h2></div><button class="icon-button" id="preview-close">×</button></header>
+    <div id="preview-stage" class="sc-preview-stage"></div>
+    <div class="sc-preview-nav"><button class="button secondary" id="preview-prev">← 上一条</button><span>← / → 切换　Space 播放暂停　ESC 关闭</span><button class="button secondary" id="preview-next">下一条 →</button></div>
+    <dl id="preview-meta" class="sc-preview-meta"></dl>
+    <footer><button class="button secondary" id="preview-relink">重新定位文件</button><button class="button ghost" id="preview-copy-path">复制文件路径</button></footer>
+  </div>
+</dialog>
 {% endblock %}
-{% block scripts %}<script src="/static/js/mixer.js?v=20260814-1"></script>{% endblock %}
+{% block scripts %}<script src="/static/js/mixer.js?v=20260918-workspace-1"></script>{% endblock %}

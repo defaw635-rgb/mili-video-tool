@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+import random
 import shutil
 import sys
 import threading
@@ -23,9 +24,11 @@ from batch_video_mixer import (  # noqa: E402
     BatchDiversitySettings,
     ChapterMixer,
     ChapterRule,
+    Chapter,
     ExportOptions,
     MediaProbeCache,
     MIN_PLAYBACK_SPEED,
+    Project,
     ffprobe_from_ffmpeg,
     is_smart_dedup,
     normalize_distribution_mode,
@@ -82,6 +85,44 @@ class MixerService:
             ],
         }
 
+    @staticmethod
+    def _project_from_manifest(
+        project_path: Path,
+        manifest: dict[str, Any],
+        cache: MediaProbeCache,
+        random_seed: int | None,
+    ) -> Project:
+        entries = list(manifest.get("chapters") or [])
+        random_indexes = [
+            index for index, entry in enumerate(entries)
+            if str(entry.get("position_mode")) == "随机位置"
+        ]
+        shuffled = [entries[index] for index in random_indexes]
+        random.Random(random_seed).shuffle(shuffled)
+        for index, entry in zip(random_indexes, shuffled):
+            entries[index] = entry
+        chapters: list[Chapter] = []
+        for entry in entries:
+            name = str(entry.get("name") or "未命名章节")
+            videos = [Path(value) for value in entry.get("videos") or [] if Path(value).is_file()]
+            audios = [Path(value) for value in entry.get("audios") or [] if Path(value).is_file()]
+            pick_count = max(1, int(entry.get("pick_count") or 1))
+            if bool(entry.get("allow_repeat")) and videos and len(videos) < pick_count:
+                videos = (videos * math.ceil(pick_count / len(videos)))[:pick_count]
+            assets = [cache.get(path) for path in videos]
+            for audio in audios:
+                cache.get(audio)
+            chapters.append(
+                Chapter(
+                    folder=project_path / name,
+                    audios=audios,
+                    videos=videos,
+                    assets=assets,
+                )
+            )
+        bgms = [Path(value) for value in manifest.get("bgms") or [] if Path(value).is_file()]
+        return Project(root=project_path, chapters=chapters, bgms=bgms)
+
     def run(
         self,
         job_id: str,
@@ -110,10 +151,30 @@ class MixerService:
         )
         cache = MediaProbeCache(ffprobe_from_ffmpeg(str(self.ffmpeg_path)), log)
         progress(current=0, total=versions, item=0, message="正在读取项目章节和素材信息")
-        project = scan_project(project_path, cache)
+        manifest = request.get("workspace_manifest") or None
+        project = (
+            self._project_from_manifest(project_path, manifest, cache, request.get("random_seed"))
+            if manifest
+            else scan_project(project_path, cache)
+        )
         if not project.chapters:
             raise RuntimeError("项目中没有识别到可用章节。请检查一级章节文件夹和素材。")
-        rule_data = request.get("chapter_rules") or {}
+        rule_data = dict(request.get("chapter_rules") or {})
+        if manifest:
+            for entry in manifest.get("chapters") or []:
+                name = str(entry.get("name") or "")
+                saved = dict(entry.get("rules") or {})
+                if "distribution" in saved:
+                    saved.setdefault("distribution_mode", saved["distribution"])
+                if "remove_audio" in saved:
+                    saved.setdefault("remove_original_audio", saved["remove_audio"])
+                if "smart_duration" in saved:
+                    saved.setdefault("smart_duration_matching", saved["smart_duration"])
+                saved.update(rule_data.get(name) or {})
+                saved.setdefault("pick_count", max(1, int(entry.get("pick_count") or 1)))
+                if str(entry.get("pick_mode")) == "顺序":
+                    saved.setdefault("distribution_mode", "严格均衡")
+                rule_data[name] = saved
         rules = {
             chapter.folder.name: self._rule(rule_data.get(chapter.folder.name, {}), bool(chapter.audios))
             for chapter in project.chapters

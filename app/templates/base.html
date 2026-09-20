@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="csrf-token" content="{{ csrf_token }}">
-  <title>{% block title %}QiFan SmartCut · 奇凡智剪工作台{% endblock %}</title>
+  <title>{% block title %}SmartCut - 测试版{% endblock %}</title>
   <link rel="icon" href="/static/img/qifan-smartcut-mark.png?v=20260815-2" type="image/png">
-  <link rel="stylesheet" href="/static/css/app.css?v=20260815-2">
+  <link rel="stylesheet" href="/static/css/app.css?v=20260918-workspace-1">
   {% block head %}{% endblock %}
 </head>
 {% set page_names = {'mixer':'批量混剪', 'materials':'素材处理', 'jobs':'我的任务', 'account':'账户', 'admin':'管理后台'} %}
@@ -17,6 +17,7 @@
       <a class="brand" href="/" aria-label="QiFan SmartCut 首页">
         <img class="brand-mark" src="/static/img/qifan-smartcut-mark.png?v=20260815-2" alt="QiFan SmartCut Logo">
         <span><strong>QiFan SmartCut</strong><small>奇凡智剪工作台</small></span>
+        <em class="test-badge">测试版</em>
       </a>
       <nav class="sidebar-nav" aria-label="主导航">
         <a class="{{ 'active' if page == 'mixer' else '' }}" href="/">
@@ -40,7 +41,7 @@
     </aside>
     <section class="app-main">
       <header class="topbar">
-        <div class="breadcrumb-nav"><span>{{ page_groups.get(page, '工作台') }}</span><i>/</i><strong>{{ page_names.get(page, '工作台') }}</strong></div>
+        <div class="breadcrumb-nav"><span>{{ page_groups.get(page, '工作台') }}</span><i>/</i><strong>{{ page_names.get(page, '工作台') }}</strong><em class="test-environment-badge">测试版</em></div>
         <div class="topbar-actions">
           <label class="global-search"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m16.5 16.5 4 4"/></svg><input type="search" placeholder="搜索任务、素材、项目…" aria-label="全局搜索"></label>
           <span class="notification" aria-label="通知"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><i></i></span>

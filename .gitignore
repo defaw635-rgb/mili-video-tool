@@ -26,6 +26,15 @@ output/
 
 server_config.json
 
+# Desktop test deployment data (never commit or share with production)
+data_test/
+logs_test/
+runtime_test/
+cache_test/
+temp_test/
+thumbnails_test/
+output/
+
 .idea/
 .vscode/
 .DS_Store

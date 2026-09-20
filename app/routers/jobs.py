@@ -55,9 +55,15 @@ def create_job(payload: JobRequest, request: Request):
         settings = payload.model_dump()
         settings["project_path"] = str(project)
         settings["requested_output_path"] = str(output)
+        workspace_manifest = state.workspace.mix_manifest(user["id"], str(project))
+        if workspace_manifest is not None:
+            if not workspace_manifest.get("chapters"):
+                raise RuntimeError("测试版工作台没有可用于混剪的已启用章节和素材。")
+            settings["workspace_manifest"] = workspace_manifest
         job_id = state.jobs.reserve(user, settings)
         try:
-            state.projects.save(user["id"], str(project), str(output), settings)
+            saved_settings = {key: value for key, value in settings.items() if key != "workspace_manifest"}
+            state.projects.save(user["id"], str(project), str(output), saved_settings)
             state.jobs.start(job_id)
         except Exception as exc:
             state.jobs.release_reservation(job_id, str(exc))

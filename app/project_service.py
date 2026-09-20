@@ -19,6 +19,7 @@ DEFAULT_SETTINGS = {
     "bgm_same": True,
     "bgm_start_chapter": 1,
     "chapter_rules": {},
+    "requested_output_path": str(Path(__file__).resolve().parent.parent / "output"),
 }
 
 
@@ -43,7 +44,9 @@ class ProjectService:
         key = path_key(project_path)
         stamp = now_text()
         name = Path(project_path).name or project_path
-        payload = json.dumps(settings, ensure_ascii=False)
+        payload = json.dumps(
+            {**settings, "requested_output_path": output_path}, ensure_ascii=False
+        )
         self.database.execute_many([
             (
                 """INSERT INTO user_projects(user_id, project_name, project_path, project_key, output_path, last_used_at)

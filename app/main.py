@@ -17,7 +17,8 @@ from .material_service import MaterialService
 from .mixer_service import MixerService
 from .path_service import PathService
 from .project_service import ProjectService
-from .routers import admin, auth, jobs, materials, projects
+from .workspace_service import WorkspaceService
+from .routers import admin, auth, jobs, materials, projects, workspace
 
 
 @dataclass
@@ -30,6 +31,7 @@ class Services:
     mixer: MixerService
     jobs: JobManager
     material_jobs: MaterialJobManager
+    workspace: WorkspaceService
 
 
 def create_app(config: ServerConfig | None = None, mixer_service: MixerService | None = None) -> FastAPI:
@@ -52,9 +54,17 @@ def create_app(config: ServerConfig | None = None, mixer_service: MixerService |
     material_jobs = MaterialJobManager(
         database=database,
         service=material_service,
-        runtime_dir=cfg.base_dir / "runtime" / "material_jobs",
-        log_dir=cfg.base_dir / "logs" / "material_jobs",
+        runtime_dir=cfg.base_dir / "runtime_test" / "material_jobs",
+        log_dir=cfg.base_dir / "logs_test" / "material_jobs",
     )
+    workspace_service = WorkspaceService(
+        database=database,
+        paths=material_service.paths,
+        ffmpeg_path=cfg.ffmpeg_path,
+        ffprobe_path=cfg.ffprobe_path,
+        base_dir=cfg.base_dir,
+    )
+    workspace_service.initialize()
     service_state = Services(
         config=cfg,
         database=database,
@@ -64,6 +74,7 @@ def create_app(config: ServerConfig | None = None, mixer_service: MixerService |
         mixer=mixer,
         jobs=JobManager(database, mixer, cfg.log_dir),
         material_jobs=material_jobs,
+        workspace=workspace_service,
     )
     service_state.jobs.recover_interrupted()
     service_state.material_jobs.recover_interrupted()
@@ -71,11 +82,12 @@ def create_app(config: ServerConfig | None = None, mixer_service: MixerService |
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         yield
+        service_state.workspace.shutdown()
         service_state.material_jobs.shutdown_all()
         service_state.jobs.shutdown_all()
 
     app = FastAPI(
-        title="QiFan SmartCut · 奇凡智剪工作台", docs_url=None, redoc_url=None, lifespan=lifespan
+        title="SmartCut - 测试版", docs_url=None, redoc_url=None, lifespan=lifespan
     )
     app.state.services = service_state
     templates = Jinja2Templates(directory=str(cfg.base_dir / "app" / "templates"))
@@ -84,6 +96,7 @@ def create_app(config: ServerConfig | None = None, mixer_service: MixerService |
     app.include_router(projects.router)
     app.include_router(jobs.router)
     app.include_router(materials.router)
+    app.include_router(workspace.router)
     app.include_router(admin.router)
 
     def page_context(request: Request, user: dict, page: str) -> dict:

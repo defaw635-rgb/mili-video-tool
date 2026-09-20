@@ -11,7 +11,7 @@ from fastapi import HTTPException, Request
 from .database import Database, now_text
 
 
-COOKIE_NAME = "mixer_session"
+COOKIE_NAME = "smartcut_test_session"
 PBKDF2_ITERATIONS = 310_000
 
 
