@@ -1,9 +1,11 @@
 {% extends "base.html" %}
 {% block title %}SmartCut - 测试版{% endblock %}
 {% block content %}
-<section class="page-heading"><div><p class="eyebrow">个人任务中心</p><h1>我的任务</h1><p>只显示你提交的混剪和素材任务；页面每 2 秒更新运行进度。</p></div><div class="job-heading-actions"><a class="button secondary" href="/materials">素材处理</a><a class="button primary" href="/">＋ 新建混剪任务</a></div></section>
+<section class="page-heading"><div><p class="eyebrow">个人任务中心</p><h1>我的任务</h1><p>显示你提交的混剪、文案改写、配音和同步任务；页面每 2 秒更新。</p></div><div class="job-heading-actions"><a class="button secondary" href="/copywriting">文案生产</a><a class="button primary" href="/">＋ 新建混剪任务</a></div></section>
 <div class="summary-strip"><div><span class="summary-icon all">▤</span><p><small>全部任务</small><strong id="all-count">0</strong></p></div><div><span class="summary-icon running">▶</span><p><small>运行中</small><strong id="running-count">0</strong></p></div><div><span class="summary-icon done">✓</span><p><small>已完成</small><strong id="done-count">0</strong></p></div><div><span class="summary-icon failed">×</span><p><small>失败 / 已取消</small><strong id="failed-count">0</strong></p></div></div>
 <section id="jobs-list" class="jobs-list"><div class="card large-placeholder"><h3>正在读取任务…</h3></div></section>
+<section class="jobs-subheading"><div><p class="eyebrow">文案生产</p><h2>改写 / 配音 / 同步任务</h2></div></section>
+<section id="copywriting-jobs-list" class="jobs-list"><div class="card large-placeholder"><h3>正在读取文案任务…</h3></div></section>
 <section class="jobs-subheading"><div><p class="eyebrow">素材处理</p><h2>素材任务记录</h2></div></section>
 <section id="material-jobs-list" class="jobs-list"><div class="card large-placeholder"><h3>正在读取素材任务…</h3></div></section>
 <dialog id="log-dialog" class="path-dialog log-dialog"><div class="dialog-card"><div class="dialog-head"><div><p class="eyebrow">独立任务日志</p><h2 id="log-title">任务日志</h2></div><button class="icon-button" id="close-log" aria-label="关闭">×</button></div><pre id="log-content" class="log-content"></pre></div></dialog>

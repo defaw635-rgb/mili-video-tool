@@ -108,6 +108,8 @@ class WorkspaceWorkbenchTests(unittest.TestCase):
         self.assertEqual(page.status_code, 200)
         self.assertIn("章节管理", page.text)
         self.assertIn("添加素材", page.text)
+        self.assertIn("素材总筛选池", page.text)
+        self.assertIn("picker-roots-button", page.text)
         self.assertIn("SmartCut - 测试版", page.text)
 
         opened = self.client.post(
@@ -151,6 +153,12 @@ class WorkspaceWorkbenchTests(unittest.TestCase):
         )
         self.assertEqual(copied.status_code, 200, copied.text)
         self.assertTrue((self.project / "01 开头" / "蓝色视频.mp4").exists())
+        project_pool = self.client.get(f"/api/workspace/projects/{project['id']}/assets")
+        self.assertEqual(project_pool.status_code, 200, project_pool.text)
+        self.assertEqual(project_pool.json()["total"], 3)
+        pooled_blue = next(item for item in project_pool.json()["items"] if item["name"] == "蓝色视频.mp4")
+        self.assertEqual(pooled_blue["assignment_count"], 2)
+        self.assertEqual(len(pooled_blue["chapter_names"]), 2)
 
         disabled = self.client.post(
             "/api/workspace/assets/bulk",

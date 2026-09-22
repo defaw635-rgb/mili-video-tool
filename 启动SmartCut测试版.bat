@@ -18,10 +18,10 @@ if not exist "%HF_HOME%" mkdir "%HF_HOME%"
 powershell -NoProfile -Command "try { $r=Invoke-RestMethod -Uri '%HEALTH_URL%' -TimeoutSec 2; if($r.ok){exit 0}else{exit 1} } catch { exit 1 }" >nul 2>nul
 if not errorlevel 1 goto OPEN_PAGE
 
-if not exist "%~dp0runtime\python\pythonw.exe" goto MISSING_RUNTIME
+if not exist "%~dp0runtime_test\python\Scripts\pythonw.exe" goto MISSING_RUNTIME
 if not exist "%~dp0server_config.json" goto MISSING_CONFIG
 
-start "" /b "%~dp0runtime\python\pythonw.exe" "%~dp0scripts\test_background_server.py"
+start "" /b "%~dp0runtime_test\python\Scripts\pythonw.exe" "%~dp0scripts\test_background_server.py"
 
 for /L %%I in (1,1,40) do (
   powershell -NoProfile -Command "try { $r=Invoke-RestMethod -Uri '%HEALTH_URL%' -TimeoutSec 2; if($r.ok){exit 0}else{exit 1} } catch { exit 1 }" >nul 2>nul
@@ -39,7 +39,7 @@ start "" "%TEST_URL%"
 exit /b 0
 
 :MISSING_RUNTIME
-echo [ERROR] 缺少独立测试运行环境：runtime\python\pythonw.exe
+echo [ERROR] 缺少独立测试运行环境：runtime_test\python\Scripts\pythonw.exe
 pause
 exit /b 2
 

@@ -10,6 +10,11 @@ from fastapi.templating import Jinja2Templates
 
 from .auth import AuthService
 from .config import ServerConfig
+from .copywriting_ai import build_ai_provider
+from .copywriting_job_manager import CopywritingJobManager
+from .copywriting_service import CopywritingService
+from .copywriting_sync_service import CopywritingSyncService
+from .tts_provider import CosyVoiceProvider
 from .database import Database
 from .job_manager import JobManager
 from .material_job_manager import MaterialJobManager
@@ -18,7 +23,7 @@ from .mixer_service import MixerService
 from .path_service import PathService
 from .project_service import ProjectService
 from .workspace_service import WorkspaceService
-from .routers import admin, auth, jobs, materials, projects, workspace
+from .routers import admin, auth, copywriting, jobs, materials, projects, workspace, tts
 
 
 @dataclass
@@ -32,6 +37,8 @@ class Services:
     jobs: JobManager
     material_jobs: MaterialJobManager
     workspace: WorkspaceService
+    copywriting: CopywritingService
+    copywriting_jobs: CopywritingJobManager
 
 
 def create_app(config: ServerConfig | None = None, mixer_service: MixerService | None = None) -> FastAPI:
@@ -65,6 +72,19 @@ def create_app(config: ServerConfig | None = None, mixer_service: MixerService |
         base_dir=cfg.base_dir,
     )
     workspace_service.initialize()
+    copywriting_service = CopywritingService(
+        database=database,
+        output_root=cfg.base_dir / "output" / "copywriting",
+    )
+    copywriting_service.initialize()
+    copywriting_jobs = CopywritingJobManager(
+        service=copywriting_service,
+        ai=build_ai_provider(),
+        tts=CosyVoiceProvider(cfg.ffmpeg_path, cfg.base_dir),
+        sync=CopywritingSyncService(copywriting_service, workspace_service),
+        log_dir=cfg.base_dir / "logs_test" / "copywriting",
+        preview_dir=cfg.base_dir / "cache_test" / "copywriting_preview",
+    )
     service_state = Services(
         config=cfg,
         database=database,
@@ -75,13 +95,17 @@ def create_app(config: ServerConfig | None = None, mixer_service: MixerService |
         jobs=JobManager(database, mixer, cfg.log_dir),
         material_jobs=material_jobs,
         workspace=workspace_service,
+        copywriting=copywriting_service,
+        copywriting_jobs=copywriting_jobs,
     )
     service_state.jobs.recover_interrupted()
     service_state.material_jobs.recover_interrupted()
+    service_state.copywriting_jobs.recover_interrupted()
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
         yield
+        service_state.copywriting_jobs.shutdown()
         service_state.workspace.shutdown()
         service_state.material_jobs.shutdown_all()
         service_state.jobs.shutdown_all()
@@ -97,6 +121,8 @@ def create_app(config: ServerConfig | None = None, mixer_service: MixerService |
     app.include_router(jobs.router)
     app.include_router(materials.router)
     app.include_router(workspace.router)
+    app.include_router(copywriting.router)
+    app.include_router(tts.router)
     app.include_router(admin.router)
 
     def page_context(request: Request, user: dict, page: str) -> dict:
@@ -143,6 +169,15 @@ def create_app(config: ServerConfig | None = None, mixer_service: MixerService |
             return RedirectResponse("/login", status_code=303)
         return templates.TemplateResponse(
             request, "materials.html", page_context(request, user, "materials")
+        )
+
+    @app.get("/copywriting", response_class=HTMLResponse)
+    def copywriting_page(request: Request):
+        user = service_state.auth.request_user(request)
+        if not user:
+            return RedirectResponse("/login", status_code=303)
+        return templates.TemplateResponse(
+            request, "copywriting.html", page_context(request, user, "copywriting")
         )
 
     @app.get("/account", response_class=HTMLResponse)

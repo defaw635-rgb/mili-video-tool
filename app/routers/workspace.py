@@ -213,6 +213,35 @@ def list_assets(
         _raise_workspace_error(exc)
 
 
+@router.get("/projects/{project_id}/assets")
+def list_project_assets(
+    project_id: int,
+    request: Request,
+    search: str = "",
+    media_type: str = "all",
+    status: str = "all",
+    duration: str = "all",
+    sort: str = "default",
+    page: int = Query(default=1, ge=1),
+    page_size: int = Query(default=60, ge=12, le=100),
+):
+    state, user = _state_user(request)
+    try:
+        return state.workspace.list_project_assets(
+            int(user["id"]),
+            project_id,
+            search=search,
+            media_type=media_type,
+            status=status,
+            duration=duration,
+            sort=sort,
+            page=page,
+            page_size=page_size,
+        )
+    except (WorkspaceNotFoundError, ValueError) as exc:
+        _raise_workspace_error(exc)
+
+
 @router.post("/chapters/{chapter_id}/assets")
 def add_assets(chapter_id: str, payload: AddPathsRequest, request: Request):
     state, user = _mutating(request)

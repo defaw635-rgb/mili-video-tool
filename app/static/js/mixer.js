@@ -6,6 +6,7 @@
     project: null,
     settings: {},
     activeChapterId: '',
+    libraryMode: localStorage.getItem('smartcut_library_mode') || 'pool',
     assets: [],
     selected: new Set(),
     page: 1,
@@ -18,6 +19,7 @@
     pathData: null,
     pickerMode: 'files',
     pickerData: null,
+    pickerRootMode: false,
     pickerSelected: new Set(),
     relinkAssetId: '',
     previewId: '',
@@ -144,6 +146,7 @@
     $('workspace-empty').hidden = true;
     $('workspace-active').hidden = false;
     $('project-name').textContent = state.project.name;
+    $('project-source-badge').hidden = state.project.source_type !== 'copy_production';
     $('project-path').textContent = state.project.path;
     $('project-path').title = state.project.path;
     $('step-project').textContent = state.project.name;
@@ -198,7 +201,7 @@
         event.preventDefault(); row.classList.remove('drag-over');
         const sourceChapter = event.dataTransfer.getData('application/x-smartcut-chapter');
         const assetIds = JSON.parse(event.dataTransfer.getData('application/x-smartcut-assets') || '[]');
-        if (assetIds.length) return bulkAssets('move', row.dataset.chapterId, assetIds);
+        if (assetIds.length) return bulkAssets(state.libraryMode === 'pool' ? 'copy' : 'move', row.dataset.chapterId, assetIds);
         if (sourceChapter && sourceChapter !== row.dataset.chapterId) await reorderChapter(sourceChapter, row.dataset.chapterId);
       });
       row.querySelectorAll('[data-chapter-action]').forEach((button) => button.addEventListener('click', () => chapterAction(row.dataset.chapterId, button.dataset.chapterAction)));
@@ -248,12 +251,12 @@
   function fillChapterTargets() {
     const select = $('selection-target');
     if (!select) return;
-    const options = (state.project?.chapters || []).filter((item) => item.id !== state.activeChapterId);
+    const options = (state.project?.chapters || []).filter((item) => state.libraryMode === 'pool' || item.id !== state.activeChapterId);
     select.innerHTML = '<option value="">选择目标章节</option>' + options.map((item) => `<option value="${item.id}">${escapeHtml(item.name)}</option>`).join('');
   }
 
   async function loadAssets(reset = false) {
-    if (!state.activeChapterId) {
+    if (!state.project || (state.libraryMode === 'chapter' && !state.activeChapterId)) {
       state.assets = []; state.total = 0; state.pages = 1;
       renderLibrary(); return;
     }
@@ -269,7 +272,10 @@
     });
     $('asset-grid').classList.add('loading');
     try {
-      const result = await api(`/api/workspace/chapters/${state.activeChapterId}/assets?${query}`);
+      const endpoint = state.libraryMode === 'pool'
+        ? `/api/workspace/projects/${state.project.id}/assets?${query}`
+        : `/api/workspace/chapters/${state.activeChapterId}/assets?${query}`;
+      const result = await api(endpoint);
       state.assets = reset ? result.items : [...state.assets, ...result.items];
       state.total = result.total; state.pages = result.pages;
       renderLibrary();
@@ -279,12 +285,17 @@
 
   function renderLibrary() {
     const chapter = currentChapter();
-    $('active-chapter-name').textContent = chapter?.name || '请选择章节';
-    $('active-chapter-count').textContent = `${state.total || chapter?.visual_count || 0} 个素材`;
+    const isPool = state.libraryMode === 'pool';
+    $('library-kicker').textContent = isPool ? '全部章节素材 · 可拖到左侧章节' : '当前章节预览';
+    $('active-chapter-name').textContent = isPool ? '素材总筛选池' : (chapter?.name || '请选择章节');
+    $('active-chapter-count').textContent = `${state.total || (isPool ? 0 : chapter?.visual_count || 0)} 个素材`;
+    document.querySelectorAll('[data-library-mode]').forEach((button) => button.classList.toggle('active', button.dataset.libraryMode === state.libraryMode));
     $('asset-total').textContent = `共 ${state.total} 个素材`;
     $('page-status').textContent = state.total ? `已显示 ${state.assets.length} / ${state.total}` : '';
     $('load-more').hidden = state.page >= state.pages;
-    $('asset-empty').hidden = !chapter || Boolean(state.assets.length) || Boolean(state.total);
+    $('asset-empty').hidden = (!isPool && !chapter) || Boolean(state.assets.length) || Boolean(state.total);
+    $('asset-empty-title').textContent = isPool ? '素材总筛选池还没有内容' : '这个章节还没有素材';
+    $('asset-empty-copy').textContent = isPool ? '先选择左侧章节，再添加素材；素材只保存路径引用。' : '添加单个/多个素材，或直接引用一个素材文件夹。';
     $('asset-grid').className = `sc-asset-grid ${state.view === 'list' ? 'list' : ''}`;
     $('grid-view').classList.toggle('active', state.view === 'grid');
     $('list-view').classList.toggle('active', state.view === 'list');
@@ -295,20 +306,25 @@
 
   function assetCard(asset) {
     const missing = asset.metadata_status === '文件丢失';
+    const isPool = state.libraryMode === 'pool';
     const thumb = asset.media_type === 'image'
       ? `<img loading="lazy" src="/api/workspace/assets/${asset.id}/stream" alt="">`
       : asset.thumbnail_path
         ? `<img loading="lazy" src="/api/workspace/assets/${asset.id}/thumbnail" alt="">`
         : `<div class="sc-thumb-placeholder"><span>${asset.media_type === 'audio' ? '♫' : '▶'}</span><small>${escapeHtml(asset.metadata_status || '等待缩略图')}</small></div>`;
-    return `<article class="sc-asset-card ${state.selected.has(asset.id) ? 'selected' : ''} ${asset.enabled ? '' : 'disabled'} ${missing ? 'missing' : ''}"
+    const chapterLabel = isPool
+      ? `<small class="sc-asset-chapters" title="${escapeHtml((asset.chapter_names || []).join(' / '))}">${escapeHtml((asset.chapter_names || []).join(' / ') || '未加入章节')} · ${asset.assignment_count || 0} 处</small>`
+      : `<small>${supportedLabels[asset.media_type] || asset.media_type} · ${asset.width && asset.height ? `${asset.width}×${asset.height}` : humanBytes(asset.size_bytes)}</small>`;
+    const menu = isPool
+      ? `<details class="sc-row-menu"><summary>⋮</summary><div><button data-asset-action="add-active">添加到当前章节</button><button data-asset-action="relink">重新定位</button></div></details>`
+      : `<details class="sc-row-menu"><summary>⋮</summary><div><button data-asset-action="${asset.enabled ? 'disable' : 'enable'}">${asset.enabled ? '停用' : '启用'}</button><button data-asset-action="relink">重新定位</button><button data-asset-action="remove" class="danger">删除关联</button></div></details>`;
+    return `<article class="sc-asset-card ${isPool ? 'pool-source' : ''} ${state.selected.has(asset.id) ? 'selected' : ''} ${asset.enabled ? '' : 'disabled'} ${missing ? 'missing' : ''}"
       data-asset-id="${asset.id}" draggable="true">
       <div class="sc-asset-thumb">${thumb}<button class="sc-asset-check" aria-label="选择素材">${state.selected.has(asset.id) ? '✓' : ''}</button>
         <span class="sc-duration">${humanDuration(asset.duration)}</span><button class="sc-preview-button" title="预览">▶</button>
         ${missing ? '<span class="sc-missing-badge">⚠ 文件丢失</span>' : ''}
       </div>
-      <div class="sc-asset-info"><p><b title="${escapeHtml(asset.name)}">${escapeHtml(asset.name)}</b><small>${supportedLabels[asset.media_type] || asset.media_type} · ${asset.width && asset.height ? `${asset.width}×${asset.height}` : humanBytes(asset.size_bytes)}</small></p>
-        <details class="sc-row-menu"><summary>⋮</summary><div><button data-asset-action="${asset.enabled ? 'disable' : 'enable'}">${asset.enabled ? '停用' : '启用'}</button><button data-asset-action="relink">重新定位</button><button data-asset-action="remove" class="danger">删除关联</button></div></details>
-      </div></article>`;
+      <div class="sc-asset-info"><p><b title="${escapeHtml(asset.name)}">${escapeHtml(asset.name)}</b>${chapterLabel}</p>${menu}</div></article>`;
   }
 
   function bindAssetCards() {
@@ -319,11 +335,12 @@
       card.addEventListener('dblclick', () => openPreview(id));
       card.addEventListener('dragstart', (event) => {
         if (!state.selected.has(id)) { state.selected.clear(); state.selected.add(id); renderSelection(); }
-        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.effectAllowed = state.libraryMode === 'pool' ? 'copy' : 'move';
         event.dataTransfer.setData('application/x-smartcut-assets', JSON.stringify([...state.selected]));
       });
       card.querySelectorAll('[data-asset-action]').forEach((button) => button.addEventListener('click', async () => {
         const action = button.dataset.assetAction;
+        if (action === 'add-active') return bulkAssets('copy', state.activeChapterId, [id]);
         if (action === 'relink') return openAssetPicker('relink', id);
         if (action === 'remove' && !confirm('从当前项目中移除这个素材引用？\n不会删除源文件。')) return;
         await bulkAssets(action, '', [id]);
@@ -344,6 +361,12 @@
   function renderSelection() {
     $('selection-bar').hidden = state.selected.size === 0;
     $('selected-count').textContent = state.selected.size;
+    const isPool = state.libraryMode === 'pool';
+    $('bulk-move').hidden = isPool;
+    $('bulk-copy').textContent = isPool ? '添加到章节' : '复制到';
+    $('bulk-enable').hidden = isPool;
+    $('bulk-disable').hidden = isPool;
+    $('bulk-remove').hidden = isPool;
     fillChapterTargets();
   }
 
@@ -356,7 +379,7 @@
       state.selected.clear();
       await reloadProject();
       await loadAssets(true);
-      toast(action === 'remove' ? '素材引用已移除，原文件未删除' : '素材操作已完成');
+      toast(action === 'remove' ? '素材引用已移除，原文件未删除' : action === 'copy' && state.libraryMode === 'pool' ? '已添加到章节，原素材和其他章节不受影响' : '素材操作已完成');
     } catch (error) { toast(errorText(error), true); }
   }
 
@@ -584,17 +607,38 @@
     $('picker-confirm').textContent = mode === 'folder' ? '添加此文件夹' : mode === 'relink' ? '使用所选文件' : '添加所选素材';
     $('picker-search').value = '';
     $('asset-picker-dialog').showModal();
-    await browsePicker(state.pickerData?.current || state.project.path);
+    const lastPath = localStorage.getItem('smartcut_asset_picker_path');
+    await browsePicker(lastPath || state.pickerData?.current || state.project.path);
   }
 
   async function browsePicker(path) {
     $('picker-error').hidden = true;
     $('picker-list').innerHTML = '<div class="sc-loading-row">正在读取素材…</div>';
     try {
+      state.pickerRootMode = false;
       state.pickerData = await api(`/api/workspace/files?path=${encodeURIComponent(path)}`);
       $('picker-current').value = state.pickerData.current;
       $('picker-parent').disabled = !state.pickerData.parent;
+      $('picker-confirm').disabled = false;
+      localStorage.setItem('smartcut_asset_picker_path', state.pickerData.current);
       state.pickerSelected.clear(); renderPickerRows();
+    } catch (error) {
+      $('picker-error').textContent = errorText(error); $('picker-error').hidden = false; $('picker-list').innerHTML = '';
+    }
+  }
+
+  async function browsePickerRoots() {
+    $('picker-error').hidden = true;
+    $('picker-list').innerHTML = '<div class="sc-loading-row">正在读取本机磁盘、移动硬盘和 NAS…</div>';
+    try {
+      const data = await api('/api/paths/browse');
+      state.pickerRootMode = true;
+      state.pickerData = data;
+      state.pickerSelected.clear();
+      $('picker-current').value = '可访问的磁盘与共享目录';
+      $('picker-parent').disabled = true;
+      $('picker-confirm').disabled = true;
+      renderPickerRows();
     } catch (error) {
       $('picker-error').textContent = errorText(error); $('picker-error').hidden = false; $('picker-list').innerHTML = '';
     }
@@ -603,6 +647,13 @@
   function renderPickerRows() {
     const data = state.pickerData || { folders: [], files: [] };
     const filter = $('picker-search').value.trim().toLowerCase();
+    if (state.pickerRootMode || data.is_root_list) {
+      const roots = (data.roots || []).filter((item) => !filter || `${item.name} ${item.path}`.toLowerCase().includes(filter));
+      $('picker-selection-count').textContent = `${roots.length} 个存储入口`;
+      $('picker-list').innerHTML = roots.map((item) => `<button type="button" class="sc-picker-row folder ${item.accessible === false ? 'locked' : ''}" data-picker-root="${escapeHtml(item.path)}" ${item.accessible === false ? 'disabled' : ''}><span>${item.kind === 'network' || item.kind === 'nas' ? '⌁' : item.kind === 'removable' ? '▣' : '▰'}</span><p><b>${escapeHtml(item.name)}</b><small>${escapeHtml(item.path)}${item.error ? ` · ${escapeHtml(item.error)}` : ''}</small></p><i>›</i></button>`).join('') || '<div class="sc-loading-row">没有可访问的磁盘；请检查服务器存储设置</div>';
+      $('picker-list').querySelectorAll('[data-picker-root]').forEach((button) => button.addEventListener('click', () => browsePicker(button.dataset.pickerRoot)));
+      return;
+    }
     const folders = data.folders.filter((item) => !filter || item.name.toLowerCase().includes(filter));
     const files = data.files.filter((item) => !filter || item.name.toLowerCase().includes(filter));
     $('picker-selection-count').textContent = `已选择 ${state.pickerSelected.size} 个`;
@@ -691,10 +742,17 @@
       saveOutputSettings();
     }));
     $('start-job').addEventListener('click', startJob);
-    $('picker-parent').addEventListener('click', () => state.pickerData?.parent && browsePicker(state.pickerData.parent));
+    $('picker-parent').addEventListener('click', () => state.pickerData?.parent ? browsePicker(state.pickerData.parent) : browsePickerRoots());
+    $('picker-roots-button').addEventListener('click', browsePickerRoots);
     $('picker-search').addEventListener('input', renderPickerRows);
     $('picker-manual-button').addEventListener('click', () => { const path = prompt('输入完整文件夹路径', $('picker-current').value); if (path?.trim()) browsePicker(path.trim()); });
     $('picker-confirm').addEventListener('click', confirmPicker);
+    document.querySelectorAll('[data-library-mode]').forEach((button) => button.addEventListener('click', async () => {
+      state.libraryMode = button.dataset.libraryMode;
+      localStorage.setItem('smartcut_library_mode', state.libraryMode);
+      state.selected.clear(); state.page = 1;
+      await loadAssets(true);
+    }));
     $('preview-close').addEventListener('click', closePreview);
     $('preview-prev').addEventListener('click', () => previewSibling(-1));
     $('preview-next').addEventListener('click', () => previewSibling(1));

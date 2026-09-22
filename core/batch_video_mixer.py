@@ -238,6 +238,8 @@ def probe_duration(ffprobe: str, media: Path):
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             timeout=PROBE_TIMEOUT_SECONDS,
         )
@@ -266,6 +268,8 @@ def has_audio_stream(ffprobe: str, media: Path):
             stdout=subprocess.PIPE,
             stderr=subprocess.DEVNULL,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             timeout=PROBE_TIMEOUT_SECONDS,
         )
@@ -312,6 +316,8 @@ def probe_media_metadata(ffprobe: str, media: Path) -> VideoAsset:
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
             timeout=PROBE_TIMEOUT_SECONDS,
         )
@@ -530,9 +536,37 @@ class ChapterMixer:
         self._duration_fallback_log: set[str] = set()
         self.bad_assets: set[str] = set()
         self._shared_asset_relax_log: set[str] = set()
+        self._voice_balance_log: set[str] = set()
         self.strict_version_plans: dict[int, dict[str, ChapterRenderPlan]] = {}
         self.strict_plan_summaries: dict[str, Counter] = {}
         self._distribution_plans_ready = False
+
+    def select_balanced_audio(
+        self,
+        chapter: Chapter,
+        valid_audios: list[Path],
+        version_index: int,
+        chapter_index: int,
+    ) -> Path:
+        """Choose chapter voiceovers in a deterministic, batch-balanced rotation.
+
+        For three voiceovers and eight outputs every voice is used 2 or 3 times
+        in that chapter. The chapter offset keeps different chapters from always
+        choosing the same version in one finished video.
+        """
+        pool = sorted(valid_audios, key=lambda item: natural_key(item.name))
+        if not pool:
+            raise RuntimeError(f"章节没有可用配音：{chapter.folder.name}")
+        selected = pool[((max(1, int(version_index)) - 1) + (max(1, int(chapter_index)) - 1)) % len(pool)]
+        if chapter.folder.name not in self._voice_balance_log:
+            self._voice_balance_log.add(chapter.folder.name)
+            low = self.options.versions // len(pool)
+            high = math.ceil(self.options.versions / len(pool))
+            self.log(
+                f"配音均衡轮换：章节“{chapter.folder.name}”有 {len(pool)} 条配音，"
+                f"本批 {self.options.versions} 条成片中每条配音计划使用 {low}～{high} 次。"
+            )
+        return selected
 
     def strict_asset_pool(
         self,
@@ -641,7 +675,7 @@ class ChapterMixer:
                             0,
                         )
                     )
-                    voice = voice_rng.choice(valid_audios)
+                    voice = self.select_balanced_audio(chapter, valid_audios, version_index, chapter_index)
                     voice_duration = self.media_cache.duration(voice)
                     result = build_strict_balanced_timeline(
                         assets,
@@ -1074,7 +1108,7 @@ class ChapterMixer:
             if not assets:
                 raise RuntimeError(f"智能降重章节没有可用视频素材：{chapter.folder.name}")
             self.batch_tracker.register_assets(assets, chapter.folder.name)
-            voice = rng.choice(valid_audios)
+            voice = self.select_balanced_audio(chapter, valid_audios, version_index, chapter_index)
             voice_duration = self.media_cache.duration(voice)
             result = self.build_smart_sequential_timeline(
                 chapter.folder.name,
@@ -1387,7 +1421,7 @@ class ChapterMixer:
                 ]
                 if not valid_audios:
                     continue
-                voice = rng.choice(valid_audios)
+                voice = self.select_balanced_audio(chapter, valid_audios, version_index, chapter_index)
                 voice_duration = self.media_cache.duration(voice)
 
                 base_assets = self.smart_asset_pool(chapter, rule, rng)
@@ -1608,7 +1642,7 @@ class ChapterMixer:
             },
             **variable_chapters,
         }
-        for chapter in project.chapters:
+        for chapter_index, chapter in enumerate(project.chapters, start=1):
             self.check_cancelled()
             rule = rules.get(chapter.folder.name, ChapterRule())
             if (
@@ -1624,7 +1658,7 @@ class ChapterMixer:
             ]
             if not valid_audios:
                 continue
-            voice = rng.choice(valid_audios)
+            voice = self.select_balanced_audio(chapter, valid_audios, version_index, chapter_index)
             voice_duration = self.media_cache.duration(voice)
             assets = [
                 asset
@@ -2054,6 +2088,7 @@ class ChapterMixer:
         index: int,
         temp_dir: Path,
         chapter_plan: ChapterRenderPlan | None = None,
+        version_index: int = 1,
     ):
         self.check_cancelled()
         mode = normalize_mode(rule.mode)
@@ -2065,7 +2100,11 @@ class ChapterMixer:
                 audio for audio in chapter.audios
                 if self.asset_is_available(audio) and self.media_cache.duration(audio) > 0
             ]
-            voice = self.rng.choice(valid_audios) if mode == MODE_FILL and valid_audios else None
+            voice = (
+                self.select_balanced_audio(chapter, valid_audios, version_index, index)
+                if mode == MODE_FILL and valid_audios
+                else None
+            )
             voice_duration = self.media_cache.duration(voice) if voice else 0.0
         if mode == MODE_FILL and not voice:
             self.log(f"章节缺少有效配音，自动按无配音固定素材数处理：{chapter.folder.name}")
@@ -2227,7 +2266,7 @@ class ChapterMixer:
                     self.log(f"正在处理章节 {index}/{len(project.chapters)}：{chapter.folder.name}")
                     rule = rules.get(chapter.folder.name, ChapterRule())
                     chapter_plan = prepared.chapter_plans.get(chapter.folder.name) if prepared else None
-                    clip = self.build_chapter(chapter, rule, index, temp_dir, chapter_plan)
+                    clip = self.build_chapter(chapter, rule, index, temp_dir, chapter_plan, version_index)
                     chapter_clips.append(clip)
                     expected_duration += max(0.0, probe_duration(self.ffprobe, clip))
                 no_bgm = temp_dir / "no_bgm.mp4"

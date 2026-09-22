@@ -25,7 +25,7 @@
   <aside class="sc-left-column">
     <section class="card sc-project-card">
       <div class="sc-project-icon">▰</div>
-      <div><strong id="project-name"></strong><small id="project-path"></small></div>
+      <div><p class="sc-project-name-line"><strong id="project-name"></strong><span id="project-source-badge" hidden>文案项目</span></p><small id="project-path"></small></div>
       <button class="icon-button" id="edit-project" title="切换项目">✎</button>
     </section>
 
@@ -44,7 +44,7 @@
 
   <main class="card sc-library-card">
     <header class="sc-library-head">
-      <div><p class="eyebrow">当前章节</p><h2 id="active-chapter-name">请选择章节</h2><span id="active-chapter-count">0 个素材</span></div>
+      <div><div class="sc-library-tabs"><button class="active" data-library-mode="pool">素材总筛选池</button><button data-library-mode="chapter">当前章节预览</button></div><p class="eyebrow" id="library-kicker">全部章节素材</p><h2 id="active-chapter-name">素材总筛选池</h2><span id="active-chapter-count">0 个素材</span></div>
       <div><button class="button primary" id="add-files">＋ 添加素材</button><button class="button secondary" id="add-folder">＋ 添加文件夹</button><button class="icon-button" id="chapter-more" title="章节操作">•••</button></div>
     </header>
 
@@ -62,11 +62,11 @@
     <div id="selection-bar" class="sc-selection-bar" hidden>
       <strong>已选择 <span id="selected-count">0</span> 个素材</strong>
       <select id="selection-target" aria-label="目标章节"></select>
-      <button data-bulk="move">移动到</button><button data-bulk="copy">复制到</button><button data-bulk="enable">启用</button><button data-bulk="disable">停用</button><button data-bulk="remove" class="danger">删除关联</button><button id="clear-selection">取消选择</button>
+      <button data-bulk="move" id="bulk-move">移动到</button><button data-bulk="copy" id="bulk-copy">添加到章节</button><button data-bulk="enable" id="bulk-enable">启用</button><button data-bulk="disable" id="bulk-disable">停用</button><button data-bulk="remove" id="bulk-remove" class="danger">删除关联</button><button id="clear-selection">取消选择</button>
     </div>
 
     <div id="asset-empty" class="sc-library-empty" hidden>
-      <div>▧</div><h3>这个章节还没有素材</h3><p>添加单个/多个素材，或直接引用一个素材文件夹。</p>
+      <div>▧</div><h3 id="asset-empty-title">素材总筛选池还没有内容</h3><p id="asset-empty-copy">先选择一个章节，再添加单个/多个素材或素材文件夹。</p>
       <span><button class="button primary" data-empty-action="files">添加素材</button><button class="button secondary" data-empty-action="folder">添加文件夹</button></span>
     </div>
     <div id="asset-grid" class="sc-asset-grid" aria-live="polite"></div>
@@ -131,7 +131,7 @@
 <dialog id="asset-picker-dialog" class="sc-picker-dialog">
   <form method="dialog" class="sc-picker-card">
     <header><div><p class="eyebrow">REFERENCE ONLY · 不复制源文件</p><h2 id="asset-picker-title">添加素材</h2></div><button class="icon-button" value="cancel">×</button></header>
-    <div class="sc-picker-path"><button type="button" id="picker-parent" class="icon-button">←</button><input id="picker-current" readonly><button type="button" id="picker-manual-button" class="button secondary">打开路径</button></div>
+    <div class="sc-picker-path"><button type="button" id="picker-parent" class="icon-button">←</button><button type="button" id="picker-roots-button" class="button secondary">磁盘</button><input id="picker-current" readonly><button type="button" id="picker-manual-button" class="button secondary">打开路径</button></div>
     <div class="sc-picker-tools"><input id="picker-search" type="search" placeholder="搜索当前目录…"><span id="picker-selection-count">已选择 0 个</span></div>
     <p id="picker-error" class="form-error" hidden></p>
     <div id="picker-list" class="sc-picker-list"></div>
@@ -149,4 +149,4 @@
   </div>
 </dialog>
 {% endblock %}
-{% block scripts %}<script src="/static/js/mixer.js?v=20260918-workspace-1"></script>{% endblock %}
+{% block scripts %}<script src="/static/js/mixer.js?v=20260922-pool-storage-1"></script>{% endblock %}

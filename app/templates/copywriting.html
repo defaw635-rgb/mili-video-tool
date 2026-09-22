@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% block title %}文案生产 · SmartCut - 测试版{% endblock %}
+{% block head %}<link rel="stylesheet" href="/static/css/copywriting.css?v=20260921-tts1"><link rel="stylesheet" href="/static/css/tts.css?v=20260922-storage-2">{% endblock %}
+{% block content %}
+<section class="cp-page" data-csrf="{{ csrf_token }}">
+  <header class="cp-heading">
+    <div><h1 id="cp-page-title">文案处理工作台</h1><p id="cp-page-subtitle">导入原文案，拆解分镜，生成改写版本和免费配音，再同步到批量混剪。</p></div>
+    <span id="cp-save-state" class="cp-save-state">修改会自动保存</span>
+  </header>
+
+  <nav class="cp-steps" aria-label="文案生产步骤">
+    <button data-step="1"><i>1</i><span>导入文案<small>创建文案项目</small></span></button>
+    <button data-step="2" class="active"><i>2</i><span>拆解文案<small>分镜与断句</small></span></button>
+    <button data-step="3"><i>3</i><span>文案改写<small>原版与裂变版本</small></span></button>
+    <button data-step="4"><i>4</i><span>本地配音<small>克隆音色 · 逐句生成</small></span></button>
+    <button data-step="5"><i>5</i><span>同步混剪<small>创建混剪项目</small></span></button>
+  </nav>
+
+  <div class="cp-layout">
+    <aside class="cp-sidebar card">
+      <div class="cp-panel-head"><div><h2>文案项目</h2><span id="cp-project-count">0 条</span></div><button id="cp-new-project" class="icon-button" title="新建项目">＋</button></div>
+      <button id="cp-import-button" class="button primary wide">＋ 导入文案</button>
+      <button id="cp-text-file-button" class="button secondary wide">▣ 导入 TXT</button>
+      <input id="cp-text-file" type="file" accept=".txt,text/plain" hidden>
+      <label class="cp-project-search"><span>⌕</span><input id="cp-project-search" placeholder="搜索文案项目…"></label>
+      <div class="cp-recent-title"><strong>最近项目</strong><button id="cp-refresh-projects">刷新</button></div>
+      <div id="cp-project-list" class="cp-project-list"><p class="muted">正在读取…</p></div>
+      <details id="tts-script-panel" hidden><summary>当前原文</summary><p id="tts-display-script"></p></details>
+    </aside>
+
+    <main class="cp-main card">
+      <section id="cp-welcome" class="cp-welcome">
+        <div class="cp-empty-icon">文</div><h2>创建第一个文案项目</h2><p>粘贴完整爆款文案，系统会先按换行和标点生成可编辑分镜。</p>
+        <button class="button primary large" data-open-create>导入文案</button>
+      </section>
+
+      <section id="cp-step-1" class="cp-step-panel" hidden>
+        <div class="cp-section-head"><div><h2>导入文案</h2><p>原文会被永久保留为版本1，不会被AI覆盖。</p></div></div>
+        <label class="field">项目标题<input id="cp-create-title" maxlength="120" placeholder="例如：双屏计时器-9月素材"></label>
+        <label class="field">完整文案<textarea id="cp-create-text" rows="14" placeholder="在这里粘贴或输入完整文案…"></textarea></label>
+        <div class="cp-create-actions"><button class="button secondary" id="cp-cancel-create">取消</button><button class="button primary" id="cp-create-project">开始拆解</button></div>
+      </section>
+
+      <section id="cp-step-2" class="cp-step-panel" hidden>
+        <div class="cp-section-head"><div><h2>拆解文案</h2><p>在句中按 Enter 拆分；在句首按 Backspace 合并到上一条。</p></div><div><button class="button danger-outline" id="cp-clear-segments">清空内容</button><button class="button secondary" id="cp-add-segment">＋ 添加分镜</button></div></div>
+        <div class="cp-tip">提示：拖动左侧手柄可排序。所有修改自动保存，硬盘原始素材不会被操作。</div>
+        <label class="cp-title-field">标题：<input id="cp-title" maxlength="120"><span id="cp-title-count">0/120</span></label>
+        <div class="cp-segment-table"><header><span>序号</span><span>分镜名称</span><span>文案内容</span><span>操作</span></header><div id="cp-segment-list"></div></div>
+        <button class="cp-add-row" id="cp-add-segment-bottom">＋ 添加分镜</button>
+        <footer class="cp-panel-footer"><span>完成拆解后，可以生成两个不同表达的改写版本。</span><button class="button primary" data-next="3">下一步：文案改写 →</button></footer>
+      </section>
+
+      <section id="cp-step-3" class="cp-step-panel" hidden>
+        <div class="cp-section-head"><div><h2>文案改写工作台</h2><p>首次进入会自动生成版本2和版本3；两个版本使用不同改写方向并与原文保持高差异。</p></div><div><button class="button primary" id="cp-rewrite-all">↻ 高差异重新改写</button><button class="button secondary" id="cp-rewrite-selected">仅重写选中行</button></div></div>
+        <div id="cp-outdated-notice" class="cp-outdated-notice" hidden>前面的文案内容已发生变化。原有改写和配音不会被静默覆盖，请按需重新生成受影响内容。</div>
+        <div id="cp-ai-notice" class="cp-provider-notice"></div>
+        <div class="cp-rewrite-table"><header><span>分镜名称</span><span>版本1 <em>原版 · 已保留</em></span><span>版本2</span><span>版本3</span></header><div id="cp-rewrite-list"></div></div>
+        <footer class="cp-panel-footer"><span>可以直接修改任意改写单元格，离开输入框后自动保存。</span><button class="button primary" data-next="4">下一步：AI配音 →</button></footer>
+      </section>
+
+      <section id="cp-step-4" class="cp-step-panel" hidden>
+        <div class="cp-section-head"><div><h2>本地配音工作台</h2><p>保存自己的音色，逐句试听和调整，完成后自动出现在混剪工作台。</p></div></div>
+        <div class="tts-model-bar"><div><strong>CosyVoice 3</strong><span id="tts-model-status">正在检查…</span><small id="tts-model-device"></small></div><div><button id="tts-start" class="button secondary">启动服务</button><button id="tts-download" class="button secondary" hidden>下载 / 续传模型</button></div></div>
+        <div class="cp-version-picker"><strong>已选版本：</strong><div id="cp-voice-versions"></div></div>
+        <div class="tts-main-output"><div><strong>配音保存位置</strong><small>配音、分镜文件夹和同步项目直接保存到所选磁盘，避免占满 C 盘。</small></div><div class="tts-output-path"><input id="tts-main-output-path" readonly placeholder="请选择其他磁盘或 NAS 目录"><button type="button" class="button secondary" id="tts-main-output-select">选择位置</button></div></div>
+        <div class="cp-voice-title"><h3>音色库 <small id="cp-tts-notice"></small></h3><button class="button primary" id="tts-clone">＋ 克隆新音色</button></div>
+        <div class="cp-voice-filters"><input id="cp-voice-search" placeholder="搜索音色名称或标签"><select id="cp-voice-gender"><option value="">全部</option><option>女声</option><option>男声</option><option>宝妈</option><option>种草</option><option>生活</option><option>数码</option><option>自定义</option></select></div>
+        <div id="cp-voice-grid" class="cp-voice-grid"></div>
+        <div class="tts-sentence-heading"><h3>分句配音</h3><button class="button secondary" data-next="2">调整断句</button></div>
+        <div id="cp-voice-preview-table" class="tts-sentences"></div>
+        <footer class="cp-panel-footer"><span>成功片段会保留；可单独重做任意一句。</span><button class="button secondary" id="cp-retry-tts" hidden>继续未完成配音</button></footer>
+      </section>
+
+      <section id="cp-step-5" class="cp-step-panel" hidden>
+        <div class="cp-success"><i>✓</i><div><h2>配音完成后，可同步到批量混剪</h2><p>三个版本会合并为一个混剪项目；每个分镜文件夹内放置 V1 / V2 / V3 配音，并在整批成片中均衡轮换。</p></div></div>
+        <div class="cp-sync-grid">
+          <section><div class="cp-section-head"><div><h3>生成结果预览</h3><p>文案、配音和元数据按章节保存。</p></div></div><div id="cp-output-tree" class="cp-output-tree"></div></section>
+          <section><div class="cp-section-head"><div><h3>同步到批量混剪</h3><p>可选已有项目作为视频素材引用来源，不复制源视频。</p></div></div>
+            <label class="field">配音与混剪项目保存位置<div class="tts-output-path"><input id="cp-sync-output-path" readonly placeholder="请选择其他磁盘或 NAS 目录"><button type="button" class="button secondary" id="cp-sync-output-select">更改</button></div><small>同步后的分镜文件夹会直接建立在此位置，不复制视频素材。</small></label>
+            <label class="field">素材来源项目<select id="cp-source-project"><option value="">不引用现有视频，稍后手动添加</option></select></label>
+            <div id="cp-sync-versions" class="cp-sync-versions"></div>
+            <button class="button primary wide large" id="cp-submit-sync">合并版本并同步到批量混剪</button>
+            <button class="button secondary wide" id="cp-open-mixer" disabled>打开已同步的混剪项目 →</button>
+          </section>
+        </div>
+        <div class="cp-sync-log"><h3>同步结果</h3><div id="cp-sync-results">尚未同步</div></div>
+      </section>
+    </main>
+
+    <aside class="cp-inspector card">
+      <section id="tts-settings" hidden>
+        <h2>配音设置</h2>
+        <div id="tts-selected-name" class="tts-selected-name">请先选择或克隆音色</div>
+        <label class="field">口播风格<select id="tts-style"><option value="douyin_ecommerce_natural">自然电商</option><option value="life">生活分享</option><option value="parent">宝妈分享</option><option value="bright">轻快种草</option><option value="explain">产品讲解</option><option value="quick">快速口播</option><option value="steady">沉稳男声</option><option value="custom">自定义</option></select></label>
+        <label class="field" id="tts-custom-field" hidden>表达要求<textarea id="tts-custom" maxlength="300" rows="3" placeholder="例如：像和朋友聊天，温和自然"></textarea></label>
+        <p class="muted tts-style-note" id="tts-style-note">自然电商保留参考声音的节奏与交流感。其他风格请先试听。</p>
+        <div class="cp-speed"><strong>语速 <output id="cp-speed-value">1.00</output>x</strong><input id="cp-speed" type="range" min="0.85" max="1.20" step="0.01" value="1"><div><button data-speed="0.90">舒缓</button><button data-speed="1">正常</button><button data-speed="1.10">稍快</button><button data-speed="1.20">快节奏</button></div></div>
+        <label class="field">句间间隔<select id="tts-gap"><option value="0">0 ms</option><option value="100">100 ms</option><option value="150" selected>150 ms · 默认</option><option value="200">200 ms</option><option value="300">300 ms</option><option value="custom">自定义</option></select><input id="tts-gap-custom" type="number" min="0" max="2000" step="10" value="350" hidden></label>
+        <p class="muted">保留自然尾音，无淡出；间隔额外加在收声后。</p>
+        <label class="field">配音保存位置<div class="tts-output-path"><input id="tts-output-path" readonly placeholder="请选择其他磁盘或 NAS 目录"><button type="button" class="button secondary" id="tts-output-select">选择</button></div><small>新生成的配音、分镜文件夹和同步项目都会保存在此目录，避免占满 C 盘。</small></label>
+        <button class="button secondary wide" id="tts-dictionary">发音词典</button>
+        <div class="tts-audition"><h3>快速试听</h3><textarea id="tts-sample" rows="4" maxlength="500">有时候不是孩子故意磨蹭，而是他根本不知道十分钟到底有多久。</textarea><div class="tts-audition-buttons"><button class="button primary" id="tts-preview">快速试听</button><button class="button secondary" id="tts-regenerate-preview">重新生成</button><button class="button secondary" id="tts-previous-preview" disabled>上一条</button></div><small id="tts-preview-status"></small><audio id="cp-audio-preview" controls hidden></audio></div>
+        <button class="button primary wide large" id="cp-submit-tts">生成全部配音</button><small>复用参数一致的已完成片段，完成后自动同步混剪。</small>
+      </section>
+      <h2>当前任务信息</h2>
+      <section><h3>文案信息</h3><dl><div><dt>标题</dt><dd id="cp-info-title">—</dd></div><div><dt>分镜数量</dt><dd id="cp-info-segments">0 条</dd></div><div><dt>版本数量</dt><dd id="cp-info-versions">3 个</dd></div><div><dt>状态</dt><dd id="cp-info-status">未创建</dd></div></dl></section>
+      <section><h3>改写设置</h3><label class="field">改写风格<select id="cp-style"><option>生活化、亲切自然</option><option>自然口播</option><option>达人分享</option><option>宝妈分享</option><option>干净简洁</option><option>专业介绍</option></select></label><label class="field">目标受众<input id="cp-audience" value="普通消费者"></label><label class="field">长度设置<select id="cp-length-mode"><option>接近原文（±20%）</option><option>稍短</option><option>稍长</option></select></label></section>
+      <section><h3>后续步骤</h3><ol id="cp-next-steps"><li>拆解文案</li><li>生成改写版本</li><li>AI配音</li><li>同步混剪</li></ol></section>
+      <button id="cp-side-next" class="button primary wide" data-next="3">下一步：文案改写 →</button>
+    </aside>
+  </div>
+
+  <section id="cp-task-bar" class="cp-task-bar card" hidden><div><strong id="cp-task-title">任务处理中</strong><small id="cp-task-message"></small></div><div class="cp-task-progress"><i id="cp-task-progress"></i></div><button id="cp-cancel-task" class="button danger-outline">取消任务</button></section>
+</section>
+<dialog id="tts-voice-dialog" class="tts-dialog"><form id="tts-voice-form"><header><h2 id="tts-voice-dialog-title">克隆新音色</h2><button type="button" data-close-dialog>×</button></header><label class="field">音色名称<input id="tts-voice-name" required maxlength="80" placeholder="例如：生活分享女声01"></label><label class="field">标签<input id="tts-voice-tags" maxlength="200" placeholder="女声, 生活, 种草（用逗号分隔）"></label><div id="tts-clone-fields"><label class="field">参考音频<input id="tts-reference-file" type="file" accept=".wav,.mp3,.m4a"></label><p class="muted">建议 5～15 秒，最长 30 秒。声音清晰、无背景音乐、无混响、只有一个人说话。</p><audio id="tts-reference-player" controls hidden></audio><label class="field">参考音频原文<textarea id="tts-reference-text" rows="4" maxlength="5000" placeholder="请准确填写音频中实际说的话"></textarea></label><label class="tts-authorization"><input id="tts-authorized" type="checkbox">我确认拥有该声音的使用或克隆授权。</label></div><p id="tts-clone-message" role="status"></p><footer><button type="button" class="button secondary" data-close-dialog>取消</button><button type="submit" class="button primary" id="tts-save-voice">创建音色</button></footer></form></dialog>
+<dialog id="tts-dictionary-dialog" class="tts-dialog"><header><h2>发音词典</h2><button type="button" data-close-dialog>×</button></header><p>原文不会改变，只调整配音读法。每行一条，例如：316 = 三一六</p><label class="field">范围<select id="tts-dictionary-scope"><option value="global">我的全局词典</option><option value="project">当前项目词典</option></select></label><textarea id="tts-dictionary-text" rows="12" placeholder="316 = 三一六&#10;ROI = R O I"></textarea><p class="muted" id="tts-dictionary-defaults"></p><footer><button class="button primary" id="tts-save-dictionary">保存词典</button></footer></dialog>
+<dialog id="tts-output-dialog" class="tts-dialog tts-output-dialog"><header><div><h2>选择配音保存位置</h2><p>可选择本机其他磁盘、移动硬盘或服务器可访问的 NAS。</p></div><button type="button" data-close-dialog>×</button></header><div class="tts-output-toolbar"><button type="button" class="button secondary" id="tts-output-parent">← 上一级</button><button type="button" class="button secondary" id="tts-output-roots">磁盘首页</button></div><input id="tts-output-current" readonly><p id="tts-output-error" class="form-error" hidden></p><div id="tts-output-list" class="tts-output-list"></div><footer><small>系统会在所选目录下自动建立当前文案项目文件夹。</small><button type="button" class="button primary" id="tts-output-confirm">使用此目录</button></footer></dialog>
+<input id="tts-replace-file" type="file" accept=".wav,.mp3,.m4a" hidden>
+{% endblock %}
+{% block scripts %}<script src="/static/js/tts.js?v=20260922-storage-2"></script><script src="/static/js/copywriting.js?v=20260921-tts1"></script>{% endblock %}

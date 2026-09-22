@@ -8,6 +8,7 @@ __pycache__/
 .env
 .env.*
 !.env.example
+!.env.test.example
 
 runtime/
 ffmpeg.exe
@@ -30,6 +31,10 @@ server_config.json
 data_test/
 logs_test/
 runtime_test/
+runtime_voice/
+models/
+tts_config.json
+.venv_qwen_tts/
 cache_test/
 temp_test/
 thumbnails_test/

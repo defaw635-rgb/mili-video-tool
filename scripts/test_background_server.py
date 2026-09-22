@@ -23,6 +23,24 @@ os.environ.setdefault("HF_HOME", str(CACHE_ROOT / "huggingface"))
 os.environ.setdefault("TRANSFORMERS_CACHE", str(CACHE_ROOT / "transformers"))
 os.environ.setdefault("XDG_CACHE_HOME", str(CACHE_ROOT))
 
+
+def load_test_environment() -> None:
+    """Load test-only backend secrets without exposing them to browser JavaScript or Git."""
+    path = ROOT / ".env.test"
+    if not path.is_file():
+        return
+    for raw_line in path.read_text(encoding="utf-8-sig").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        key = key.strip()
+        if key.startswith("SMARTCUT_"):
+            os.environ.setdefault(key, value.strip().strip('"').strip("'"))
+
+
+load_test_environment()
+
 import uvicorn
 
 from app.config import ServerConfig
@@ -73,6 +91,12 @@ def main() -> int:
     )
 
     config.ensure_directories()
+    # Separate local service: model loads once and remains resident, while SmartCUT starts immediately.
+    from app.tts_process import start as start_tts
+    try:
+        print("TTS:", start_tts(ROOT))
+    except Exception as exc:
+        print("TTS service could not start:", type(exc).__name__)
     Database(config.database_path).initialize(
         {
             "max_concurrent_jobs": config.max_concurrent_jobs,

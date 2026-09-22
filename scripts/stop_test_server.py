@@ -11,6 +11,9 @@ PID_FILE = ROOT / "runtime_test" / "server.pid"
 
 
 def main() -> int:
+    sys.path.insert(0, str(ROOT))
+    from app.tts_process import stop as stop_tts
+    stop_tts(ROOT)
     if not PID_FILE.exists():
         print("SmartCut 测试版当前没有运行。")
         return 0
@@ -22,9 +25,16 @@ def main() -> int:
         print("测试版 PID 已失效，已清理。")
         return 0
 
-    command = " ".join(process.cmdline()).casefold()
+    command_parts = process.cmdline()
+    command = " ".join(command_parts).casefold()
     expected_script = str(ROOT / "scripts" / "test_background_server.py").casefold()
-    if expected_script not in command:
+    relative_script = str(Path("scripts") / "test_background_server.py").casefold()
+    try:
+        process_root = Path(process.cwd()).resolve()
+    except (OSError, psutil.Error):
+        process_root = Path()
+    relative_match = relative_script in command and process_root == ROOT.resolve()
+    if expected_script not in command and not relative_match:
         print("安全检查未通过：PID 不属于 SmartCut-Test，拒绝停止。", file=sys.stderr)
         return 2
 

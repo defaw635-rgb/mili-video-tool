@@ -161,6 +161,11 @@ class WorkspaceService:
     def initialize(self) -> None:
         with self.database._write_lock, self.database.connection() as connection:
             connection.executescript(WORKSPACE_SCHEMA)
+            columns = {row[1] for row in connection.execute("PRAGMA table_info(workspace_projects)").fetchall()}
+            if "source_type" not in columns:
+                connection.execute("ALTER TABLE workspace_projects ADD COLUMN source_type TEXT NOT NULL DEFAULT 'manual'")
+            if "source_reference" not in columns:
+                connection.execute("ALTER TABLE workspace_projects ADD COLUMN source_reference TEXT NOT NULL DEFAULT ''")
 
     def shutdown(self) -> None:
         self._executor.shutdown(wait=False, cancel_futures=True)
@@ -323,6 +328,8 @@ class WorkspaceService:
             "id": int(project["id"]),
             "name": project["name"],
             "path": project["project_path"],
+            "source_type": project.get("source_type") or "manual",
+            "source_reference": project.get("source_reference") or "",
             "scan": {
                 "status": project["scan_status"],
                 "total": int(project["scan_total"]),
@@ -646,6 +653,8 @@ class WorkspaceService:
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
             text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=90,
             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )
@@ -853,6 +862,108 @@ class WorkspaceService:
             "page": current_page,
             "page_size": size,
             "pages": max(1, math.ceil(total / size)),
+        }
+
+    def list_project_assets(
+        self,
+        user_id: int,
+        project_id: int,
+        *,
+        search: str = "",
+        media_type: str = "all",
+        status: str = "all",
+        duration: str = "all",
+        sort: str = "default",
+        page: int = 1,
+        page_size: int = 60,
+    ) -> dict[str, Any]:
+        """Return one card per source file across every chapter in a project.
+
+        Workspace assets are chapter associations.  The project pool deliberately
+        groups those associations by ``source_key`` so a file used by several
+        chapters appears once while retaining the representative asset id used by
+        preview and copy-to-chapter operations.
+        """
+        self._project(user_id, project_id=project_id)
+        where = ["a.project_id=?"]
+        parameters: list[Any] = [int(project_id)]
+        if search.strip():
+            where.append("(a.name LIKE ? OR a.source_path LIKE ?)")
+            pattern = f"%{search.strip()}%"
+            parameters.extend([pattern, pattern])
+        if media_type in {"video", "image", "audio"}:
+            where.append("a.media_type=?")
+            parameters.append(media_type)
+        if status == "enabled":
+            where.append("a.enabled=1")
+        elif status == "disabled":
+            where.append("a.enabled=0")
+        elif status == "missing":
+            where.append("a.metadata_status='文件丢失'")
+        if duration == "0-3":
+            where.append("a.duration>=0 AND a.duration<3")
+        elif duration == "3-5":
+            where.append("a.duration>=3 AND a.duration<5")
+        elif duration == "5-10":
+            where.append("a.duration>=5 AND a.duration<10")
+        elif duration == "10+":
+            where.append("a.duration>=10")
+        order_map = {
+            "name": "a.name COLLATE NOCASE,a.added_at,a.id",
+            "duration": "a.duration,a.name COLLATE NOCASE,a.id",
+            "created": "a.file_created_at DESC,a.name COLLATE NOCASE,a.id",
+            "added": "a.added_at DESC,a.id",
+            "default": "a.added_at DESC,a.sort_order,a.id",
+        }
+        rows = self.database.fetch_all(
+            f"""SELECT a.*,c.name AS chapter_name,c.sort_order AS chapter_sort
+                FROM workspace_assets a
+                JOIN workspace_chapters c ON c.id=a.chapter_id
+                WHERE {' AND '.join(where)}
+                ORDER BY {order_map.get(sort, order_map['default'])}""",
+            tuple(parameters),
+        )
+        grouped: dict[str, dict[str, Any]] = {}
+        for row in rows:
+            key = str(row["source_key"])
+            group = grouped.setdefault(
+                key,
+                {
+                    "row": row,
+                    "chapter_ids": [],
+                    "chapter_names": [],
+                    "association_ids": [],
+                    "enabled": False,
+                },
+            )
+            if row["chapter_id"] not in group["chapter_ids"]:
+                group["chapter_ids"].append(row["chapter_id"])
+                group["chapter_names"].append(row["chapter_name"])
+            group["association_ids"].append(row["id"])
+            group["enabled"] = group["enabled"] or bool(row["enabled"])
+
+        items: list[dict[str, Any]] = []
+        for group in grouped.values():
+            item = self._serialize_asset(group["row"])
+            item.update(
+                enabled=bool(group["enabled"]),
+                chapter_ids=group["chapter_ids"],
+                chapter_names=group["chapter_names"],
+                association_ids=group["association_ids"],
+                assignment_count=len(group["chapter_ids"]),
+            )
+            items.append(item)
+        size = max(12, min(100, int(page_size)))
+        current_page = max(1, int(page))
+        total = len(items)
+        start = (current_page - 1) * size
+        return {
+            "items": items[start:start + size],
+            "total": total,
+            "page": current_page,
+            "page_size": size,
+            "pages": max(1, math.ceil(total / size)),
+            "scope": "project",
         }
 
     def _serialize_asset(self, row: Mapping[str, Any]) -> dict[str, Any]:
